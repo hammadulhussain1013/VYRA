@@ -198,7 +198,7 @@ details[open] > p {
   }
 }
 
-/* Dark mesh background. The moving light comes from the mouse glow layer. */
+/* Dark mesh background. Ambient light comes from the aurora layer. */
 .vyra-page-bg {
   background:
     radial-gradient(900px 520px at 8% -120px, rgba(139, 114, 255, 0.14), transparent 62%),
@@ -272,41 +272,6 @@ details[open] > p {
   transform: scaleX(1);
 }
 
-/* Mouse-following gradient. Transform only, alpha capped for contrast. */
-.vyra-mouse-glow {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.vyra-glow-blob {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 720px;
-  height: 720px;
-  border-radius: 50%;
-  will-change: transform;
-}
-
-.vyra-glow-violet {
-  background: radial-gradient(circle, rgba(139, 114, 255, 0.16), transparent 65%);
-  transform: translate3d(var(--gx, 50vw), var(--gy, 24vh), 0) translate(-50%, -50%);
-}
-
-.vyra-glow-cyan {
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.11), transparent 65%);
-  transform: translate3d(var(--cx, 50vw), var(--cy, 24vh), 0) translate(-50%, -50%);
-}
-
-@media (hover: none), (pointer: coarse) {
-  .vyra-mouse-glow {
-    display: none;
-  }
-}
-
 /* Neon stroke buttons, Gemini style. Primary actions only. */
 @property --vyra-angle {
   syntax: "<angle>";
@@ -367,10 +332,319 @@ details[open] > p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vyra-neon::before {
+  .vyra-neon::before,
+  .vyra-border-beam::before {
     animation: none;
   }
-  .vyra-mouse-glow {
-    display: none;
+  .vyra-aurora,
+  .vyra-orb,
+  .vyra-marquee-track,
+  .vyra-spin-slow,
+  .vyra-pulse-dot::after,
+  .vyra-shimmer,
+  .vyra-stat-value {
+    animation: none !important;
+  }
+  .vyra-marquee-track {
+    transform: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Premium ambient and component motion. No mouse tracking.           */
+/* Continuous animation uses transform and opacity only.              */
+/* Alpha caps keep text contrast: violet 0.16, cyan 0.12, pink 0.10.  */
+/* ------------------------------------------------------------------ */
+
+/* Aurora: slow drifting colour wash for hero and section backdrops. */
+@keyframes vyra-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+.vyra-aurora {
+  position: absolute;
+  inset: -12% -8%;
+  pointer-events: none;
+  background:
+    radial-gradient(560px 320px at 18% 22%, rgba(139, 114, 255, 0.16), transparent 65%),
+    radial-gradient(520px 300px at 82% 16%, rgba(34, 211, 238, 0.12), transparent 65%),
+    radial-gradient(460px 280px at 58% 78%, rgba(244, 114, 182, 0.10), transparent 65%);
+  animation: vyra-aurora-drift 22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Blueprint grid with a soft radial fade at the edges. */
+.vyra-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(182, 165, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(182, 165, 255, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 38%, #000 30%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 38%, #000 30%, transparent 78%);
+}
+
+/* Border beam: a thin light travelling around tool panels. */
+.vyra-border-beam {
+  position: relative;
+  isolation: isolate;
+}
+
+.vyra-border-beam::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--vyra-angle),
+    transparent 0deg,
+    rgba(34, 211, 238, 0.85) 42deg,
+    rgba(139, 114, 255, 0.95) 92deg,
+    rgba(244, 114, 182, 0.65) 132deg,
+    transparent 190deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.75;
+  animation: vyra-neon-spin 6s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Marquee for the AI signature strip. Track content is duplicated once. */
+.vyra-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+
+@keyframes vyra-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.vyra-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: vyra-marquee-scroll 32s linear infinite;
+  will-change: transform;
+}
+
+.vyra-marquee:hover .vyra-marquee-track,
+.vyra-marquee:focus-within .vyra-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Signature chips for AI model names. */
+.vyra-signature-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(182, 165, 255, 0.22);
+  background: linear-gradient(180deg, rgba(32, 34, 40, 0.92), rgba(25, 27, 32, 0.92));
+  color: #d9dbe3;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    color 0.3s ease;
+}
+
+.vyra-signature-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(139, 114, 255, 0.65);
+  box-shadow: 0 10px 28px -12px rgba(139, 114, 255, 0.55);
+  color: #ffffff;
+}
+
+/* Cards: hover lift, border glow, soft top highlight sweep. */
+.vyra-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.vyra-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgba(182, 165, 255, 0.10) 50%,
+    transparent 68%
+  );
+  transform: translateX(-110%);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.vyra-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(139, 114, 255, 0.5);
+  box-shadow: 0 20px 44px -22px rgba(139, 114, 255, 0.45);
+}
+
+.vyra-card:hover::before {
+  transform: translateX(110%);
+}
+
+/* Shimmer: light sweep for headline accents and loading surfaces. */
+@keyframes vyra-shimmer-move {
+  from {
+    background-position: 180% 50%;
+  }
+  to {
+    background-position: -80% 50%;
+  }
+}
+
+.vyra-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    #b6a5ff 22%,
+    #ffffff 42%,
+    #22d3ee 56%,
+    #8b72ff 74%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vyra-shimmer-move 5.5s ease-in-out infinite;
+}
+
+/* Status dot with an expanding ring. */
+@keyframes vyra-pulse-dot-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.vyra-pulse-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #3ddc97;
+  flex: none;
+}
+
+.vyra-pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(61, 220, 151, 0.55);
+  animation: vyra-pulse-dot-ring 1.9s ease-out infinite;
+  pointer-events: none;
+}
+
+/* Floating orb: small blurred accent, slow drift. */
+@keyframes vyra-orb-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(18px, -22px, 0) scale(1.08);
+  }
+}
+
+.vyra-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(38px);
+  animation: vyra-orb-drift 12s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Slow rotation for decorative rings and dials. */
+@keyframes vyra-spin-slow-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vyra-spin-slow {
+  animation: vyra-spin-slow-turn 14s linear infinite;
+  will-change: transform;
+}
+
+/* Logo mark eases on hover of its link or button parent. */
+.vyra-logo-mark {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 50% 50%;
+}
+
+a:hover .vyra-logo-mark,
+button:hover .vyra-logo-mark,
+.vyra-logo-mark:hover {
+  transform: rotate(-4deg) scale(1.06);
+}
+
+/* Stat values: gradient text with a slow colour shift. */
+.vyra-stat-value {
+  background-image: linear-gradient(100deg, #f5f5f7 10%, #b6a5ff 42%, #22d3ee 72%, #f5f5f7 96%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vyra-gradient 7s ease-in-out infinite;
+}
+
+/* Dropzone glow helper for drag and focus states. */
+@keyframes vyra-dropzone-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(139, 114, 255, 0.28), inset 0 0 32px rgba(139, 114, 255, 0.06);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(139, 114, 255, 0.08), inset 0 0 44px rgba(139, 114, 255, 0.12);
+  }
+}
+
+.vyra-dropzone-glow {
+  border-color: rgba(139, 114, 255, 0.85) !important;
+  animation: vyra-dropzone-breathe 1.6s ease-in-out infinite;
+}
+
+/* Stagger helpers for entrances. */
+.vyra-delay-1 { animation-delay: 70ms; }
+.vyra-delay-2 { animation-delay: 140ms; }
+.vyra-delay-3 { animation-delay: 210ms; }
+.vyra-delay-4 { animation-delay: 280ms; }
+.vyra-delay-5 { animation-delay: 350ms; }
+.vyra-delay-6 { animation-delay: 420ms; }

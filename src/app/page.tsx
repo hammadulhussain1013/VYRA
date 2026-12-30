@@ -6,34 +6,12 @@ import {
   stripContainerMetadata,
   type StripMetadataResult,
 } from '@/lib/metadata/stripper';
-import { scanPixelWatermarks } from '@/lib/watermark/scanner';
 import {
   computeSourceAttribution,
   type SourceAttributionSummary,
 } from '@/lib/attribution/sourceAttribution';
-import { type SynthIdPipelineResult } from '@/lib/watermark/fft2d';
 import { VyraLogo } from '@/components/VyraLogo';
-
-const SAMPLES = [
-  {
-    name: 'sample-ai-tagged.jpg',
-    path: '/samples/sample-ai-tagged.jpg',
-    label: 'AI-tagged JPEG',
-    hint: 'EXIF software tag',
-  },
-  {
-    name: 'sample-prompt.png',
-    path: '/samples/sample-prompt.png',
-    label: 'PNG prompt data',
-    hint: 'Generation parameters',
-  },
-  {
-    name: 'sample-clean.webp',
-    path: '/samples/sample-clean.webp',
-    label: 'Clean WebP',
-    hint: 'No metadata',
-  },
-];
+import { ModelSignatures } from '@/components/ModelSignatures';
 
 const STEPS = [
   {
@@ -65,7 +43,7 @@ const FEATURES = [
   },
   {
     title: 'Hash verified',
-    body: 'Lossless output is checked with SHA-256. If pixel data changed, no download is created.',
+    body: 'Output is checked with SHA-256. If pixel data changed, no download is created.',
   },
 ];
 
@@ -90,12 +68,12 @@ const FAQS = [
     a: 'EXIF, XMP, C2PA credentials, PNG text chunks, WebP metadata, and known AI software or generation-parameter patterns.',
   },
   {
-    q: 'How does lossless removal work?',
+    q: 'How does removal work?',
     a: 'Metadata sits in container segments around the compressed pixel data. VYRA removes those segments, copies the pixel data unchanged, and verifies it with SHA-256.',
   },
   {
     q: 'Does it remove invisible watermarks?',
-    a: 'No. Lossless mode does not change pixels, so anything embedded in them stays.',
+    a: 'No. VYRA does not change pixels, so anything embedded in them stays.',
   },
   {
     q: 'Does no metadata mean the image is human-made?',
@@ -116,15 +94,6 @@ function UploadIcon({ className = 'h-8 w-8' }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className} aria-hidden="true">
       <path d="M12 16V4m0 0 4 4m-4-4L8 8" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ShieldIcon({ className = 'h-5 w-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className} aria-hidden="true">
-      <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" strokeLinejoin="round" />
-      <path d="m9 12 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -162,79 +131,10 @@ export default function HomePage() {
   const [metaScanResult, setMetaScanResult] = useState<MetadataScanResult | null>(null);
   const [metaResult, setMetaResult] = useState<StripMetadataResult | null>(null);
 
-  // Lossless mode is the default: container metadata only,
-  // no decode and no re-encode, so the pixels stay byte-identical.
-  const [losslessMode, setLosslessMode] = useState(true);
-  const [strongMode, setStrongMode] = useState(false);
-  const [pixelResult, setPixelResult] = useState<SynthIdPipelineResult | null>(null);
+  // Lossless only. The image is never decoded or re-encoded,
+  // so the visual cannot change in any case.
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const glowRef = useRef<HTMLDivElement | null>(null);
-
-  // Background gradient follows the cursor with a soft lag.
-  // Transform only, CSS variables, no React state per frame.
-  useEffect(() => {
-    const glow = glowRef.current;
-    if (!glow) return;
-    if (
-      window.matchMedia('(hover: none), (pointer: coarse)').matches ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-    let targetX = window.innerWidth / 2;
-    let targetY = window.innerHeight / 3;
-    let violetX = targetX;
-    let violetY = targetY;
-    let cyanX = targetX;
-    let cyanY = targetY;
-    let raf = 0;
-    let running = false;
-
-    const tick = () => {
-      violetX += (targetX - violetX) * 0.08;
-      violetY += (targetY - violetY) * 0.08;
-      cyanX += (targetX - cyanX) * 0.04;
-      cyanY += (targetY - cyanY) * 0.04;
-      glow.style.setProperty('--gx', `${violetX}px`);
-      glow.style.setProperty('--gy', `${violetY}px`);
-      glow.style.setProperty('--cx', `${cyanX}px`);
-      glow.style.setProperty('--cy', `${cyanY}px`);
-      const settled =
-        Math.abs(targetX - cyanX) < 0.5 && Math.abs(targetY - cyanY) < 0.5;
-      if (settled) {
-        running = false;
-        return;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    const start = () => {
-      if (!running && !document.hidden) {
-        running = true;
-        raf = requestAnimationFrame(tick);
-      }
-    };
-    const onMove = (e: PointerEvent) => {
-      targetX = e.clientX;
-      targetY = e.clientY;
-      start();
-    };
-    const onVisibility = () => {
-      if (document.hidden) {
-        cancelAnimationFrame(raf);
-        running = false;
-      }
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    document.addEventListener('visibilitychange', onVisibility);
-    start();
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      document.removeEventListener('visibilitychange', onVisibility);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
-
   // Scroll-reveal for marketing sections and cards.
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>(
@@ -259,11 +159,7 @@ export default function HomePage() {
     return () => observer.disconnect();
   }, []);
 
-  const processFileAutomatically = async (
-    selected: File,
-    mode: { lossless: boolean; strong: boolean }
-  ) => {
-    const useStrongMode = mode.strong;
+  const processFileAutomatically = async (selected: File) => {
     setFile(selected);
     setProcessing(true);
     setError(null);
@@ -272,7 +168,6 @@ export default function HomePage() {
     setOriginalUrl(URL.createObjectURL(selected));
     setOutputUrl(null);
     setOutputBlob(null);
-    setPixelResult(null);
 
     try {
       if (selected.size > 25 * 1024 * 1024) {
@@ -283,101 +178,33 @@ export default function HomePage() {
       const mScan = scanContainerMetadata(buf);
       setMetaScanResult(mScan);
 
-      const stripRes = await stripContainerMetadata(buf, { removeAllMetadata: mode.lossless });
+      // Container metadata only. Pixel data is copied byte for byte.
+      // The image is never decoded, warped, or re-encoded.
+      const stripRes = await stripContainerMetadata(buf, { removeAllMetadata: true });
       setMetaResult(stripRes);
 
-      if (mode.lossless) {
-        // Exact-pixel path: the download is the cleaned container bytes
-        // themselves. The image is never decoded or re-encoded.
-        if (!stripRes.pixelDataIdentical) {
-          throw new Error(
-            'Lossless verification failed: the pixel data changed, so no download was created.'
-          );
-        }
-        const mimeByFormat = {
-          jpeg: 'image/jpeg',
-          png: 'image/png',
-          webp: 'image/webp',
-        } as const;
-        const extensionByFormat = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
-        const baseName = selected.name.replace(/\.[^.]+$/, '') || 'image';
-        const losslessBytes = new Uint8Array(stripRes.cleanedBytes);
-        const outBlob = new Blob([losslessBytes.buffer], {
-          type: mimeByFormat[stripRes.format],
-        });
-        setAttribution(computeSourceAttribution(mScan, null));
-        setOutputBlob(outBlob);
-        setOutputUrl(URL.createObjectURL(outBlob));
-        setOutputFilename(
-          `${baseName}-vyra-lossless.${extensionByFormat[stripRes.format]}`
+      if (!stripRes.pixelDataIdentical) {
+        throw new Error(
+          'Verification failed: the pixel data changed, so no download was created.'
         );
-        return;
       }
-
-      // Pixel-processing path: decode, scan, process in a worker, re-encode.
-      const url = URL.createObjectURL(selected);
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('Failed to decode image'));
-        img.src = url;
+      const mimeByFormat = {
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        webp: 'image/webp',
+      } as const;
+      const extensionByFormat = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
+      const baseName = selected.name.replace(/\.[^.]+$/, '') || 'image';
+      const losslessBytes = new Uint8Array(stripRes.cleanedBytes);
+      const outBlob = new Blob([losslessBytes.buffer], {
+        type: mimeByFormat[stripRes.format],
       });
-
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      const imgData = ctx.getImageData(0, 0, img.width, img.height);
-      const pScan = scanPixelWatermarks(imgData.data, img.width, img.height);
-      URL.revokeObjectURL(url);
-
-      const attr = computeSourceAttribution(mScan, pScan);
-      setAttribution(attr);
-
-      const worker = new Worker(new URL('../workers/synthid.worker.ts', import.meta.url));
-      const workerRes = await new Promise<SynthIdPipelineResult>((resolve, reject) => {
-        worker.onmessage = (e) => {
-          worker.terminate();
-          resolve(e.data);
-        };
-        worker.onerror = (err) => {
-          worker.terminate();
-          reject(new Error(err.message || 'Worker error'));
-        };
-        const dataCopy = new Uint8ClampedArray(imgData.data);
-        worker.postMessage(
-          {
-            imageData: dataCopy,
-            width: canvas.width,
-            height: canvas.height,
-            options: {
-              enableStage1: true,
-              enableStage2: true,
-              enableStage3: useStrongMode,
-              strength: 0.85,
-            },
-          },
-          [dataCopy.buffer]
-        );
-      });
-
-      setPixelResult(workerRes);
-      ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(workerRes.processedData), canvas.width, canvas.height),
-        0,
-        0
-      );
-      const outBlob = await new Promise<Blob>((resolve) =>
-        canvas.toBlob(
-          (b) => resolve(b!),
-          useStrongMode ? 'image/jpeg' : 'image/png',
-          useStrongMode ? 0.9 : undefined
-        )
-      );
+      setAttribution(computeSourceAttribution(mScan, null));
       setOutputBlob(outBlob);
       setOutputUrl(URL.createObjectURL(outBlob));
-      setOutputFilename(useStrongMode ? 'vyra-clean-strong.jpg' : 'vyra-clean.png');
+      setOutputFilename(
+        `${baseName}-vyra-lossless.${extensionByFormat[stripRes.format]}`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Processing failed');
     } finally {
@@ -389,7 +216,7 @@ export default function HomePage() {
     const selected = e.target.files?.[0];
     e.target.value = '';
     if (selected) {
-      processFileAutomatically(selected, { lossless: losslessMode, strong: strongMode });
+      processFileAutomatically(selected);
     }
   };
 
@@ -398,20 +225,7 @@ export default function HomePage() {
     setIsDraggingOver(false);
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
-      processFileAutomatically(dropped, { lossless: losslessMode, strong: strongMode });
-    }
-  };
-
-  const handleSample = async (sample: (typeof SAMPLES)[number]) => {
-    try {
-      setError(null);
-      const response = await fetch(sample.path);
-      if (!response.ok) throw new Error('Sample image could not be loaded.');
-      const blob = await response.blob();
-      const sampleFile = new File([blob], sample.name, { type: blob.type });
-      processFileAutomatically(sampleFile, { lossless: losslessMode, strong: strongMode });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sample image could not be loaded.');
+      processFileAutomatically(dropped);
     }
   };
 
@@ -425,38 +239,20 @@ export default function HomePage() {
     setAttribution(null);
     setMetaScanResult(null);
     setMetaResult(null);
-    setPixelResult(null);
     setError(null);
-  };
-
-  const handleSelectMode = (lossless: boolean) => {
-    setLosslessMode(lossless);
-    if (file) {
-      processFileAutomatically(file, { lossless, strong: strongMode });
-    }
-  };
-
-  const handleToggleStrong = (checked: boolean) => {
-    setStrongMode(checked);
-    if (file) {
-      processFileAutomatically(file, { lossless: losslessMode, strong: checked });
-    }
   };
 
   const hasResult = metaResult !== null && !processing;
 
   return (
     <div className="vyra-page-bg min-h-screen text-[#F5F5F7] flex flex-col">
-      <div ref={glowRef} className="vyra-mouse-glow" aria-hidden="true">
-        <div className="vyra-glow-blob vyra-glow-violet" />
-        <div className="vyra-glow-blob vyra-glow-cyan" />
-      </div>
       {/* Header */}
       <header className="vyra-header-in sticky top-0 z-20 border-b border-[#30313A] bg-[#191B20]/80 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
           <VyraLogo />
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A7AAB6]">
             <a href="#tool" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Tool</a>
+            <a href="#signatures" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Signatures</a>
             <a href="#how" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">How it works</a>
             <a href="#evidence" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Evidence</a>
             <a href="#faq" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">FAQ</a>
@@ -476,21 +272,26 @@ export default function HomePage() {
       <main className="relative z-10 flex-1 w-full">
         {/* Hero */}
         <section className="relative overflow-hidden">
+          <div className="vyra-aurora" aria-hidden="true" />
+          <div className="vyra-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
           <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              background:
-                'radial-gradient(760px 380px at 18% -60px, rgba(56,189,248,0.35), transparent 65%), radial-gradient(680px 360px at 82% -40px, rgba(37,99,235,0.28), transparent 65%), radial-gradient(520px 320px at 55% 30%, rgba(139,114,255,0.10), transparent 60%)',
-            }}
+            className="vyra-orb"
+            aria-hidden="true"
+            style={{ width: 220, height: 220, left: '6%', top: 40, background: 'rgba(139,114,255,0.20)' }}
+          />
+          <div
+            className="vyra-orb"
+            aria-hidden="true"
+            style={{ width: 180, height: 180, right: '8%', top: 90, background: 'rgba(34,211,238,0.16)', animationDelay: '-6s' }}
           />
           <div className="relative max-w-6xl mx-auto px-5 md:px-8 pt-10 md:pt-14 pb-8 text-center">
             <span className="vyra-fade-up inline-flex items-center gap-2 rounded-full border border-[#8B72FF]/40 bg-[#8B72FF]/10 px-3.5 py-1.5 text-xs font-medium text-[#B6A5FF]">
-              <ShieldIcon className="h-3.5 w-3.5" />
+              <span className="vyra-pulse-dot" aria-hidden="true" />
               Lossless metadata removal
             </span>
             <h1 className="vyra-fade-up mt-6 text-4xl md:text-6xl font-semibold tracking-tight leading-[1.05]" style={{ animationDelay: '90ms' }}>
               Remove image metadata.
-              <span className="block bg-gradient-to-r from-[#B6A5FF] via-[#8B72FF] to-[#22D3EE] bg-clip-text text-transparent">
+              <span className="vyra-shimmer block">
                 Keep every pixel.
               </span>
             </h1>
@@ -505,7 +306,7 @@ export default function HomePage() {
         <section id="tool" className="max-w-6xl mx-auto px-5 md:px-8 pb-6 scroll-mt-24">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
             {/* Left: upload panel */}
-            <div className="vyra-fade-up rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '240ms' }}>
+            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '240ms' }}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold tracking-wide text-[#F5F5F7]">
                   <span className="text-[#8B72FF]">01</span>
@@ -514,44 +315,12 @@ export default function HomePage() {
                 </h2>
               </div>
 
-              {/* Mode segmented control */}
-              <div
-                className="mt-5 grid grid-cols-2 rounded-2xl border border-[#30313A] bg-[#101114] p-1.5 gap-1.5"
-                role="radiogroup"
-                aria-label="Processing mode"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={losslessMode}
-                  onClick={() => handleSelectMode(true)}
-                  className={`rounded-xl px-3 py-2.5 text-left transition-all ${
-                    losslessMode
-                      ? 'bg-[#6547E8] text-white shadow-lg shadow-[#6547E8]/30'
-                      : 'text-[#A7AAB6] hover:text-[#F5F5F7]'
-                  }`}
-                >
-                  <span className="block text-sm font-semibold">Lossless exact-pixel</span>
-                  <span className={`block text-xs mt-0.5 ${losslessMode ? 'text-white/85' : 'text-[#A7AAB6]'}`}>
-                    Metadata only
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={!losslessMode}
-                  onClick={() => handleSelectMode(false)}
-                  className={`rounded-xl px-3 py-2.5 text-left transition-all ${
-                    !losslessMode
-                      ? 'bg-[#6547E8] text-white shadow-lg shadow-[#6547E8]/30'
-                      : 'text-[#A7AAB6] hover:text-[#F5F5F7]'
-                  }`}
-                >
-                  <span className="block text-sm font-semibold">Pixel processing</span>
-                  <span className={`block text-xs mt-0.5 ${!losslessMode ? 'text-white/85' : 'text-[#A7AAB6]'}`}>
-                    Re-encodes image
-                  </span>
-                </button>
+              <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-[#3DDC97]/30 bg-[#3DDC97]/8 px-4 py-3">
+                <span className="vyra-pulse-dot" aria-hidden="true" />
+                <span className="text-sm font-medium">Lossless only</span>
+                <span className="text-xs text-[#A7AAB6]">
+                  Pixels are never decoded, re-encoded, or changed.
+                </span>
               </div>
 
               {/* Drop zone */}
@@ -574,7 +343,7 @@ export default function HomePage() {
                 onClick={() => fileInputRef.current?.click()}
                 className={`mt-5 flex-1 rounded-3xl border-2 border-dashed px-6 py-9 text-center cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#8B72FF]/10 ${
                   isDraggingOver
-                    ? 'vyra-dragging border-[#8B72FF] bg-[#8B72FF]/10 scale-[1.01]'
+                    ? 'vyra-dragging vyra-dropzone-glow border-[#8B72FF] bg-[#8B72FF]/10 scale-[1.01]'
                     : 'border-[#6B7085] bg-[#101114]/60 hover:border-[#8B72FF]'
                 }`}
               >
@@ -593,45 +362,17 @@ export default function HomePage() {
                     {file ? file.name : 'Drop image here'}
                   </div>
                   <div className="text-xs text-[#A7AAB6] max-w-xs leading-relaxed">
-                    {losslessMode
-                      ? 'JPEG, PNG, or WebP up to 25 MB'
-                      : 'Output will be re-encoded. Pixels will change.'}
+                    JPEG, PNG, or WebP up to 25 MB
                   </div>
                   <span className="vyra-neon mt-2 inline-block px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300">
                     {file ? 'Replace image' : 'Upload image'}
                   </span>
                 </div>
               </div>
-
-              {/* Samples */}
-              <div className="mt-6">
-                <div className="text-xs font-medium text-[#A7AAB6]">Try a sample</div>
-                <div className="mt-3 grid grid-cols-3 gap-3">
-                  {SAMPLES.map((sample) => (
-                    <button
-                      key={sample.path}
-                      type="button"
-                      onClick={() => handleSample(sample)}
-                      className="group text-left rounded-2xl border border-[#30313A] bg-[#101114]/60 p-2 hover:border-[#8B72FF]/70 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#8B72FF]/10 transition-all duration-300"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={sample.path}
-                        alt={sample.label}
-                        className="h-16 w-full rounded-xl object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
-                      <span className="block mt-2 text-xs font-medium text-[#F5F5F7] group-hover:text-[#B6A5FF] transition-colors">
-                        {sample.label}
-                      </span>
-                      <span className="block text-xs text-[#A7AAB6]">{sample.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Right: result panel */}
-            <div className="vyra-fade-up rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '330ms' }}>
+            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '330ms' }}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold tracking-wide text-[#F5F5F7]">
                   <span className="text-[#8B72FF]">02</span>
@@ -712,7 +453,7 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  {losslessMode && (
+                  {(
                     <div className="vyra-pop rounded-2xl border border-[#3DDC97]/35 bg-[#3DDC97]/8 p-4 space-y-2" style={{ animationDelay: '120ms' }}>
                       <div className="flex items-center gap-3">
                         <span className="text-3xl font-semibold text-[#3DDC97]">0</span>
@@ -735,19 +476,6 @@ export default function HomePage() {
                       </p>
                       <p className="text-xs font-mono break-all text-[#A7AAB6]">
                         SHA-256: {metaResult.pixelHashAfter}
-                      </p>
-                    </div>
-                  )}
-
-                  {pixelResult && (
-                    <div className="rounded-2xl border border-[#30313A] bg-[#101114]/70 p-4 space-y-1.5">
-                      <p>
-                        <span className="text-[#A7AAB6]">Pixel processing: </span>
-                        re-encoded output, PSNR {pixelResult.psnrDb.toFixed(1)} dB · SSIM{' '}
-                        {pixelResult.ssim.toFixed(4)}
-                      </p>
-                      <p className="text-xs text-[#A7AAB6]">
-                        This mode re-encodes the image. Use Lossless to keep pixels unchanged.
                       </p>
                     </div>
                   )}
@@ -779,7 +507,7 @@ export default function HomePage() {
                       download={outputFilename}
                       className="vyra-neon flex items-center justify-center w-full px-6 py-3.5 rounded-2xl font-medium text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
                     >
-                      {losslessMode ? 'Download cleaned image' : 'Download processed image'} (
+                      Download cleaned image (
                       {(outputBlob.size / 1024).toFixed(1)} KB)
                     </a>
                   )}
@@ -799,25 +527,7 @@ export default function HomePage() {
                         </div>
                         <div>Hash before: {metaResult.pixelHashBefore}</div>
                         <div>Hash after: {metaResult.pixelHashAfter}</div>
-                        {pixelResult && (
-                          <div>
-                            Carrier phase coherence: {pixelResult.phaseCoherenceBefore.toFixed(3)}{' '}
-                            to {pixelResult.phaseCoherenceAfter.toFixed(3)} (
-                            {pixelResult.coherenceDropPercent.toFixed(1)}% drop)
-                          </div>
-                        )}
                       </div>
-                      {!losslessMode && (
-                        <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer pt-2 border-t border-[#30313A]">
-                          <input
-                            type="checkbox"
-                            checked={strongMode}
-                            onChange={(e) => handleToggleStrong(e.target.checked)}
-                            className="accent-[#8B72FF]"
-                          />
-                          <span>Strong mode (warp + JPEG 90)</span>
-                        </label>
-                      )}
                     </div>
                   </details>
                 </div>
@@ -828,7 +538,7 @@ export default function HomePage() {
           {/* Honest trust strip */}
           <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { value: '0', label: 'Pixel difference in lossless mode' },
+              { value: '0', label: 'Pixel difference' },
               { value: '25 MB', label: 'Max file size' },
               { value: '3', label: 'JPEG, PNG, WebP' },
               { value: 'SHA-256', label: 'Pixel verification' },
@@ -837,14 +547,16 @@ export default function HomePage() {
                 key={stat.label}
                 data-reveal
                 style={{ transitionDelay: `${index * 80}ms` }}
-                className="rounded-2xl border border-[#30313A] bg-[#191B20] px-5 py-5 text-center"
+                className="vyra-card rounded-2xl border border-[#30313A] bg-[#191B20] px-5 py-5 text-center"
               >
-                <div className="text-2xl md:text-3xl font-semibold text-[#B6A5FF]">{stat.value}</div>
+                <div className="vyra-stat-value text-2xl md:text-3xl font-semibold">{stat.value}</div>
                 <div className="mt-1 text-xs text-[#A7AAB6] leading-relaxed">{stat.label}</div>
               </div>
             ))}
           </div>
         </section>
+
+        <ModelSignatures />
 
         {/* How it works */}
         <section id="how" className="max-w-6xl mx-auto px-5 md:px-8 py-16 md:py-20 scroll-mt-24">
@@ -853,7 +565,7 @@ export default function HomePage() {
           </div>
           <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
             {STEPS.map((step, index) => (
-              <div key={step.title} data-reveal style={{ transitionDelay: `${index * 90}ms` }} className="rounded-2xl border border-[#30313A] bg-[#191B20] p-6">
+              <div key={step.title} data-reveal style={{ transitionDelay: `${index * 90}ms` }} className="vyra-card rounded-2xl border border-[#30313A] bg-[#191B20] p-6">
                 <div className="flex items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#8B72FF]/15 text-[#B6A5FF] font-semibold">
                     {index + 1}
@@ -884,7 +596,7 @@ export default function HomePage() {
             </div>
             <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-5">
               {FEATURES.map((feature, index) => (
-                <div key={feature.title} data-reveal style={{ transitionDelay: `${(index % 3) * 80}ms` }} className="rounded-2xl border border-[#30313A] bg-[#191B20] p-6">
+                <div key={feature.title} data-reveal style={{ transitionDelay: `${(index % 3) * 80}ms` }} className="vyra-card rounded-2xl border border-[#30313A] bg-[#191B20] p-6">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#3DDC97]/12 text-[#3DDC97]">
                     <CheckIcon className="h-5 w-5" />
                   </span>
@@ -909,7 +621,7 @@ export default function HomePage() {
                 key={useCase.title}
                 data-reveal
                 style={{ transitionDelay: `${(index % 3) * 80}ms` }}
-                className="rounded-2xl border border-[#30313A] bg-gradient-to-b from-[#202228] to-[#191B20] p-6"
+                className="vyra-card rounded-2xl border border-[#30313A] bg-gradient-to-b from-[#202228] to-[#191B20] p-6"
               >
                 <div className="text-xs font-mono text-[#8B72FF]">
                   {String(index + 1).padStart(2, '0')}
@@ -946,7 +658,7 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div data-reveal className="mt-12 rounded-3xl border border-[#8B72FF]/40 bg-gradient-to-r from-[#8B72FF]/20 via-[#191B20] to-[#3DDC97]/15 p-8 text-center">
+            <div data-reveal className="vyra-border-beam mt-12 rounded-3xl border border-[#8B72FF]/40 bg-gradient-to-r from-[#8B72FF]/20 via-[#191B20] to-[#3DDC97]/15 p-8 text-center">
               <h3 className="text-2xl font-semibold tracking-tight">
                 See what is in your image file.
               </h3>
