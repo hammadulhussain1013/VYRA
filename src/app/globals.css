@@ -1429,3 +1429,20 @@ summary,
     padding-right: 0.25rem;
   }
 }
+
+/* Side padding variable: one value controls left/right space */
+:root {
+  --vyra-side-pad: clamp(20px, 7vw, 44px);
+}
+
+.vyra-side-pad {
+  padding-left: var(--vyra-side-pad);
+  padding-right: var(--vyra-side-pad);
+}
+
+@media (min-width: 1024px) {
+  .vyra-side-pad {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}

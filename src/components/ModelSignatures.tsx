@@ -56,11 +56,11 @@ function orbitPoint(index: number, total: number, radiusPercent: number) {
 function OrbitLabel({ label, accent }: { label: string; accent: string }) {
   return (
     <span
-      className="block -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border bg-[#101114]/90 px-2 py-1 text-[10px] font-medium leading-none text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-2.5 sm:text-xs"
+      className="block -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border bg-[#101114]/90 px-1.5 py-1 text-[9px] font-medium leading-none text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-2.5 sm:text-xs"
       style={{ borderColor: `${accent}66` }}
     >
       <span
-        className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle"
+        className="mr-1 inline-block h-1.5 w-1.5 sm:mr-1.5 rounded-full align-middle"
         style={{ background: accent }}
         aria-hidden="true"
       />
@@ -122,7 +122,7 @@ export function ModelSignatures() {
 
         <div className="mt-10 grid items-center gap-10 sm:mt-12 lg:gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           {/* Orbit constellation. Decorative duplicate of the ledger. */}
-          <div data-reveal className="relative mx-auto w-full max-w-[560px]">
+          <div data-reveal className="vyra-side-pad relative mx-auto w-full max-w-[560px]">
             <div
               className="vyra-orbit relative aspect-square w-full"
               aria-hidden="true"
@@ -177,7 +177,7 @@ export function ModelSignatures() {
           </div>
 
           {/* Signature ledger. Editorial rows, not cards. */}
-          <div data-reveal>
+          <div data-reveal className="vyra-side-pad">
             <div className="flex items-baseline justify-between gap-4 border-b border-[#30313A] pb-3">
               <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#F5F5F7]">
                 Signature ledger
@@ -190,9 +190,9 @@ export function ModelSignatures() {
               {SIGNATURES.map((item, index) => (
                 <li
                   key={item.name}
-                  className="vyra-ledger-row group relative flex items-center gap-3 overflow-hidden border-b border-[#30313A]/70 py-3 pl-1 pr-1 transition-colors duration-300 hover:bg-gradient-to-r hover:from-[#8B72FF]/12 hover:via-transparent hover:to-transparent sm:gap-4"
+                  className="vyra-ledger-row group relative flex items-center gap-2 overflow-hidden sm:gap-3 border-b border-[#30313A]/70 py-3 pl-1 pr-1 transition-colors duration-300 hover:bg-gradient-to-r hover:from-[#8B72FF]/12 hover:via-transparent hover:to-transparent sm:gap-4"
                 >
-                  <span className="w-7 shrink-0 font-mono text-[11px] text-[#A7AAB6]">
+                  <span className="w-6 shrink-0 font-mono text-[11px] sm:w-7 text-[#A7AAB6]">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <span
@@ -208,7 +208,7 @@ export function ModelSignatures() {
                       {item.signature}
                     </span>
                   </span>
-                  <span className="vyra-stamp shrink-0 -rotate-3 rounded border border-[#3DDC97]/50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#3DDC97] transition-transform duration-300 group-hover:rotate-0 group-hover:scale-105">
+                  <span className="vyra-stamp shrink-0 -rotate-3 rounded border border-[#3DDC97]/50 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] sm:px-1.5 sm:text-[10px] sm:tracking-[0.12em] text-[#3DDC97] transition-transform duration-300 group-hover:rotate-0 group-hover:scale-105">
                     Removed
                   </span>
                 </li>
