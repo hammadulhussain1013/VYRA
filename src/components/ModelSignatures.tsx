@@ -56,7 +56,7 @@ function orbitPoint(index: number, total: number, radiusPercent: number) {
 function OrbitLabel({ label, accent }: { label: string; accent: string }) {
   return (
     <span
-      className="block -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border bg-[#101114]/90 px-1.5 py-1 text-[9px] font-medium leading-none text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-2.5 sm:text-xs"
+      className="block -translate-x-1/2 -translate-y-1/2 max-w-[27vw] truncate whitespace-nowrap rounded-full sm:max-w-none border bg-[#101114]/90 px-1.5 py-1 text-[9px] font-medium leading-none text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-2.5 sm:text-xs"
       style={{ borderColor: `${accent}66` }}
     >
       <span
@@ -98,7 +98,7 @@ export function ModelSignatures() {
         }}
         aria-hidden="true"
       />
-      <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-5 sm:py-16 md:px-8 md:py-24">
+      <div className="relative mx-auto w-full min-w-0 max-w-6xl px-4 py-14 sm:px-5 sm:py-16 md:px-8 md:py-24">
         <div data-reveal className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#B6A5FF]">
             Signature coverage
@@ -120,9 +120,9 @@ export function ModelSignatures() {
           ))}
         </ul>
 
-        <div className="mt-10 grid items-center gap-10 sm:mt-12 lg:gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="mt-10 grid min-w-0 items-center gap-10 sm:mt-12 lg:gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           {/* Orbit constellation. Decorative duplicate of the ledger. */}
-          <div data-reveal className="vyra-side-pad relative mx-auto w-full max-w-[560px]">
+          <div data-reveal className="vyra-side-pad relative mx-auto w-full min-w-0 max-w-[560px]">
             <div
               className="vyra-orbit relative aspect-square w-full"
               aria-hidden="true"
@@ -160,7 +160,7 @@ export function ModelSignatures() {
                 ))}
               </div>
 
-              <div className="vyra-orbit-core absolute left-1/2 top-1/2 flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[#8B72FF]/40 bg-[#191B20]/95 text-center shadow-[0_0_70px_rgba(139,114,255,0.35)] sm:h-44 sm:w-44">
+              <div className="vyra-orbit-core absolute left-1/2 top-1/2 flex h-28 w-28 sm:h-32 sm:w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[#8B72FF]/40 bg-[#191B20]/95 text-center shadow-[0_0_70px_rgba(139,114,255,0.35)] sm:h-44 sm:w-44">
                 <CoreMark />
                 <span className="mt-1 text-xs font-semibold tracking-[0.22em] text-[#F5F5F7]">
                   VYRA
@@ -177,7 +177,7 @@ export function ModelSignatures() {
           </div>
 
           {/* Signature ledger. Editorial rows, not cards. */}
-          <div data-reveal className="vyra-side-pad">
+          <div data-reveal className="w-full min-w-0">
             <div className="flex items-baseline justify-between gap-4 border-b border-[#30313A] pb-3">
               <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#F5F5F7]">
                 Signature ledger

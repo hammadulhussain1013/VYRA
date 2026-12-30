@@ -1446,3 +1446,23 @@ summary,
     padding-right: 0;
   }
 }
+
+@media (max-width: 640px) {
+  .vyra-stamp {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    outline-offset: 2px;
+    border-width: 1.5px;
+    flex: none;
+  }
+
+  .vyra-ledger-row:hover {
+    transform: none;
+  }
+
+  .vyra-ledger-row {
+    width: 100%;
+    min-width: 0;
+  }
+}
