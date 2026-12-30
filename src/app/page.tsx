@@ -248,7 +248,7 @@ export default function HomePage() {
     <div className="vyra-page-bg min-h-screen text-[#F5F5F7] flex flex-col">
       {/* Header */}
       <header className="vyra-header-in sticky top-0 z-20 border-b border-[#30313A] bg-[#191B20]/80 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 h-16 flex items-center justify-between gap-4">
           <VyraLogo />
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A7AAB6]">
             <a href="#tool" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Tool</a>
@@ -260,7 +260,7 @@ export default function HomePage() {
           <div className="flex items-center gap-3">
             <a
               href="#tool"
-              className="vyra-neon px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
+              className="vyra-neon inline-flex min-h-11 items-center justify-center whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
             >
               Check image
             </a>
@@ -276,13 +276,13 @@ export default function HomePage() {
           <div className="vyra-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="vyra-orb" aria-hidden="true" style={{ width: 240, height: 240, left: '-4%', top: 30, background: 'rgba(139,114,255,0.20)' }} />
           <div className="vyra-orb" aria-hidden="true" style={{ width: 180, height: 180, right: '4%', top: 120, background: 'rgba(34,211,238,0.15)', animationDelay: '-6s' }} />
-          <div className="relative max-w-6xl mx-auto px-5 md:px-8 pt-12 md:pt-20 pb-14 grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-16 items-center">
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-5 md:px-8 pt-10 sm:pt-12 md:pt-20 pb-12 sm:pb-14 grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-10 lg:gap-16 items-center">
             <div>
               <span className="vyra-fade-up inline-flex items-center gap-2 rounded-full border border-[#8B72FF]/40 bg-[#8B72FF]/10 px-3.5 py-1.5 text-xs font-medium text-[#B6A5FF]">
                 <span className="vyra-pulse-dot" aria-hidden="true" />
                 Lossless metadata removal
               </span>
-              <h1 className="vyra-fade-up mt-7 text-5xl md:text-7xl font-semibold tracking-tight leading-[0.98]" style={{ animationDelay: '90ms' }}>
+              <h1 className="vyra-fade-up mt-6 text-[2.6rem] leading-[1.02] sm:mt-7 sm:text-5xl md:text-7xl font-semibold tracking-tight leading-[0.98]" style={{ animationDelay: '90ms' }}>
                 Remove image metadata.
                 <span className="vyra-shimmer block">Keep every pixel.</span>
               </h1>
@@ -299,7 +299,7 @@ export default function HomePage() {
                 <span className="h-4 w-px bg-[#30313A]" aria-hidden="true" />
                 <span><span className="text-[#F5F5F7] font-semibold">0</span> pixels changed</span>
               </div>
-              <a href="#tool" className="vyra-neon vyra-fade-up mt-9 inline-block px-6 py-3.5 rounded-2xl font-medium text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0" style={{ animationDelay: '360ms' }}>
+              <a href="#tool" className="vyra-neon vyra-fade-up mt-8 flex min-h-12 w-full items-center justify-center px-6 py-3.5 rounded-2xl font-medium text-base sm:mt-9 sm:inline-flex sm:w-auto sm:text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0" style={{ animationDelay: '360ms' }}>
                 Check image
               </a>
             </div>
@@ -307,7 +307,7 @@ export default function HomePage() {
             {/* Metadata X-ray */}
             <div className="vyra-xray vyra-fade-up relative" style={{ animationDelay: '220ms' }} aria-hidden="true">
               <div className="relative overflow-hidden rounded-[2rem] border border-[#30313A] bg-[#14151A] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.85)]">
-                <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#30313A] text-xs">
+                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#30313A] text-xs">
                   <span className="flex gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#F472B6]/70" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#B6A5FF]/70" />
@@ -332,17 +332,17 @@ export default function HomePage() {
                     { label: 'GPS', right: '12%', bottom: '18%', delay: '-0.6s' },
                     { label: 'XMP', left: '42%', top: '8%', delay: '-1.7s' },
                   ].map((tag) => (
-                    <span key={tag.label} className="vyra-tag-float vyra-tag-strike absolute rounded-full border border-white/25 bg-black/45 backdrop-blur px-3 py-1 text-xs font-mono text-white" style={{ left: tag.left, right: tag.right, top: tag.top, bottom: tag.bottom, animationDelay: tag.delay }}>
+                    <span key={tag.label} className="vyra-tag-float vyra-tag-strike absolute rounded-full border border-white/25 bg-black/45 backdrop-blur px-2 py-1 text-[11px] sm:px-3 sm:text-xs font-mono text-white" style={{ left: tag.left, right: tag.right, top: tag.top, bottom: tag.bottom, animationDelay: tag.delay }}>
                       {tag.label}
                     </span>
                   ))}
                 </div>
-                <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[#30313A] text-xs">
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-t border-[#30313A] text-xs">
                   <span className="text-[#A7AAB6]">Pixel hash</span>
                   <span className="vyra-hash-ticker font-mono text-[#3DDC97] truncate">a297deaf 93385fa2 · identical</span>
                 </div>
               </div>
-              <div className="absolute -bottom-5 -left-3 md:-left-8 rounded-2xl border border-[#3DDC97]/35 bg-[#191B20] px-4 py-3 shadow-2xl">
+              <div className="absolute -bottom-5 left-3 sm:-left-3 md:-left-8 rounded-2xl border border-[#3DDC97]/35 bg-[#191B20] px-4 py-3 shadow-2xl">
                 <span className="text-2xl font-semibold text-[#3DDC97]">0</span>
                 <span className="ml-2 text-xs text-[#A7AAB6]">pixels changed</span>
               </div>
@@ -351,10 +351,10 @@ export default function HomePage() {
         </section>
 
         {/* Workspace */}
-        <section id="tool" className="max-w-6xl mx-auto px-5 md:px-8 pb-6 scroll-mt-24">
+        <section id="tool" className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 pb-6 scroll-mt-24">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
             {/* Left: upload panel */}
-            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '240ms' }}>
+            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-4 sm:p-5 md:p-7 flex flex-col" style={{ animationDelay: '240ms' }}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold tracking-wide text-[#F5F5F7]">
                   <span className="text-[#8B72FF]">01</span>
@@ -363,7 +363,7 @@ export default function HomePage() {
                 </h2>
               </div>
 
-              <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-[#3DDC97]/30 bg-[#3DDC97]/8 px-4 py-3">
+              <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-2xl border border-[#3DDC97]/30 bg-[#3DDC97]/8 px-4 py-3">
                 <span className="vyra-pulse-dot" aria-hidden="true" />
                 <span className="text-sm font-medium">Lossless only</span>
                 <span className="text-xs text-[#A7AAB6]">
@@ -389,7 +389,7 @@ export default function HomePage() {
                 onDragLeave={() => setIsDraggingOver(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`mt-5 flex-1 rounded-3xl border-2 border-dashed px-6 py-9 text-center cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#8B72FF]/10 ${
+                className={`mt-5 flex-1 rounded-3xl border-2 border-dashed px-4 py-8 sm:px-6 sm:py-9 text-center cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#8B72FF]/10 ${
                   isDraggingOver
                     ? 'vyra-dragging vyra-dropzone-glow border-[#8B72FF] bg-[#8B72FF]/10 scale-[1.01]'
                     : 'border-[#6B7085] bg-[#101114]/60 hover:border-[#8B72FF]'
@@ -416,7 +416,7 @@ export default function HomePage() {
                   <div className="text-xs text-[#A7AAB6] max-w-xs leading-relaxed">
                     JPEG, PNG, or WebP up to 25 MB
                   </div>
-                  <span className="vyra-neon mt-2 inline-block px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300">
+                  <span className="vyra-neon mt-2 flex min-h-12 w-full items-center justify-center px-5 py-3 rounded-xl font-medium text-base sm:inline-flex sm:w-auto sm:text-sm transition-all duration-300">
                     {file ? 'Replace image' : 'Upload image'}
                   </span>
                 </div>
@@ -424,7 +424,7 @@ export default function HomePage() {
             </div>
 
             {/* Right: result panel */}
-            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-5 md:p-7 flex flex-col" style={{ animationDelay: '330ms' }}>
+            <div className="vyra-fade-up vyra-border-beam rounded-3xl border border-[#30313A] bg-[#191B20]/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] p-4 sm:p-5 md:p-7 flex flex-col" style={{ animationDelay: '330ms' }}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold tracking-wide text-[#F5F5F7]">
                   <span className="text-[#8B72FF]">02</span>
@@ -449,7 +449,7 @@ export default function HomePage() {
               )}
 
               {!hasResult && !error && (
-                <div className="relative overflow-hidden mt-5 flex-1 rounded-3xl border border-[#30313A] bg-[#101114]/60 px-6 py-12 flex flex-col items-center justify-center text-center">
+                <div className="relative overflow-hidden mt-5 flex-1 rounded-3xl border border-[#30313A] bg-[#101114]/60 px-4 py-10 sm:px-6 sm:py-12 flex flex-col items-center justify-center text-center">
                   {processing && <span className="vyra-scan-line" aria-hidden="true" />}
                   <span className="vyra-radar relative flex h-24 w-24 items-center justify-center">
                     <span className="vyra-radar-ring absolute inset-0 rounded-full border border-[#8B72FF]/35" aria-hidden="true" />
@@ -542,7 +542,7 @@ export default function HomePage() {
                         <div className="text-xs font-medium text-[#A7AAB6]">Before</div>
                         <div className="rounded-2xl overflow-hidden border border-[#30313A] bg-[#101114]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={originalUrl} alt="Original uploaded image" className="vyra-fade-up w-full h-36 object-contain" />
+                          <img src={originalUrl} alt="Original uploaded image" className="vyra-fade-up w-full h-28 sm:h-36 object-contain" />
                         </div>
                       </div>
                       <div className="space-y-1.5">
@@ -551,7 +551,7 @@ export default function HomePage() {
                         </div>
                         <div className="rounded-2xl overflow-hidden border border-[#8B72FF]/50 bg-[#101114]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={outputUrl} alt="Cleaned output image" className="vyra-fade-up w-full h-36 object-contain" style={{ animationDelay: '90ms' }} />
+                          <img src={outputUrl} alt="Cleaned output image" className="vyra-fade-up w-full h-28 sm:h-36 object-contain" style={{ animationDelay: '90ms' }} />
                         </div>
                       </div>
                     </div>
@@ -561,7 +561,7 @@ export default function HomePage() {
                     <a
                       href={outputUrl}
                       download={outputFilename}
-                      className="vyra-neon flex items-center justify-center w-full px-6 py-3.5 rounded-2xl font-medium text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
+                      className="vyra-neon flex min-h-12 items-center justify-center w-full px-4 sm:px-6 py-3.5 rounded-2xl font-medium text-base sm:text-sm text-center transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
                     >
                       Download cleaned image (
                       {(outputBlob.size / 1024).toFixed(1)} KB)
@@ -592,7 +592,7 @@ export default function HomePage() {
           </div>
 
           {/* Pipeline */}
-          <div className="vyra-pipeline relative mt-8 rounded-3xl border border-[#30313A] bg-[#14151A] px-6 py-8 md:px-10" aria-hidden="true">
+          <div className="vyra-pipeline relative mt-8 rounded-3xl border border-[#30313A] bg-[#14151A] px-3 py-7 sm:px-6 sm:py-8 md:px-10" aria-hidden="true">
             <div className="relative flex items-start justify-between">
               <span className="absolute left-10 right-10 top-5 h-px bg-[#30313A]" />
               <span className="vyra-pipeline-line absolute left-10 top-5 h-px transition-all duration-1000" style={{ width: hasResult ? 'calc(100% - 5rem)' : processing ? '48%' : '0%' }} />
@@ -601,28 +601,28 @@ export default function HomePage() {
                 { label: 'Strip', sub: 'Remove metadata', state: hasResult ? 'is-done' : processing ? 'is-active' : '' },
                 { label: 'Verify', sub: 'SHA-256 check', state: hasResult ? 'is-done' : '' },
               ].map((node) => (
-                <div key={node.label} className="relative z-10 flex w-32 flex-col items-center text-center">
-                  <span className={`flex h-10 items-center gap-2 bg-[#14151A] px-3 text-sm font-semibold transition-colors duration-500 ${node.state === 'is-done' ? 'text-[#3DDC97]' : node.state === 'is-active' ? 'text-[#B6A5FF]' : 'text-[#F5F5F7]'}`}>
+                <div key={node.label} className="relative z-10 flex min-w-0 flex-1 flex-col items-center text-center">
+                  <span className={`flex h-10 items-center gap-1.5 bg-[#14151A] px-2 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm transition-colors duration-500 ${node.state === 'is-done' ? 'text-[#3DDC97]' : node.state === 'is-active' ? 'text-[#B6A5FF]' : 'text-[#F5F5F7]'}`}>
                     <span className={`h-2.5 w-2.5 flex-none rounded-full transition-all duration-500 ${node.state === 'is-done' ? 'bg-[#3DDC97] shadow-[0_0_12px_rgba(61,220,151,0.8)]' : node.state === 'is-active' ? 'animate-pulse bg-[#8B72FF] shadow-[0_0_12px_rgba(139,114,255,0.9)]' : 'bg-[#454959]'}`} />
                     {node.label}
                     {node.state === 'is-done' && <CheckIcon />}
                   </span>
-                  <span className="mt-1 text-xs text-[#A7AAB6]">{node.sub}</span>
+                  <span className="mt-1 px-1 text-[11px] leading-tight text-[#A7AAB6] sm:text-xs">{node.sub}</span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Stats strip */}
-          <div className="mt-10 flex overflow-x-auto border-y border-[#30313A] divide-x divide-[#30313A]" data-reveal>
+          <div className="mt-10 grid grid-cols-2 border-y border-[#30313A] lg:grid-cols-4" data-reveal>
             {[
               { value: '0', label: 'Pixel difference' },
               { value: '25 MB', label: 'Max file size' },
               { value: '3', label: 'JPEG, PNG, WebP' },
               { value: 'SHA-256', label: 'Pixel verification' },
-            ].map((stat) => (
-              <div key={stat.label} className="min-w-[11rem] flex-1 px-6 py-6">
-                <div className="vyra-stat-value text-3xl md:text-4xl font-semibold tracking-tight">{stat.value}</div>
+            ].map((stat, index) => (
+              <div key={stat.label} className={`px-4 py-5 sm:px-6 sm:py-6 ${index % 2 === 0 ? 'border-r border-[#30313A]' : ''} ${index < 2 ? 'border-b border-[#30313A] lg:border-b-0' : ''} ${index === 1 ? 'lg:border-r lg:border-[#30313A]' : ''}`}>
+                <div className="vyra-stat-value text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight">{stat.value}</div>
                 <div className="mt-1.5 text-xs uppercase tracking-[0.14em] text-[#A7AAB6]">{stat.label}</div>
               </div>
             ))}
@@ -632,9 +632,9 @@ export default function HomePage() {
         <ModelSignatures />
 
         {/* How it works */}
-        <section id="how" className="max-w-6xl mx-auto px-5 md:px-8 py-20 md:py-28 scroll-mt-24">
+        <section id="how" className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-14 sm:py-20 md:py-28 scroll-mt-24">
           <div className="flex flex-wrap items-end justify-between gap-4" data-reveal>
-            <h2 className="text-4xl md:text-5xl font-semibold tracking-tight">How it works</h2>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight">How it works</h2>
             <span className="font-mono text-xs text-[#8B72FF]">01 / 02 / 03</span>
           </div>
           <div className="relative mt-14 grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8">
@@ -654,14 +654,14 @@ export default function HomePage() {
         {/* Evidence features */}
         <section id="evidence" className="relative overflow-hidden border-y border-[#30313A] bg-[#14151A] scroll-mt-24">
           <div className="vyra-grid-bg pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="relative max-w-6xl mx-auto px-5 md:px-8 py-20 md:py-28">
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-14 sm:py-20 md:py-28">
             <div className="flex flex-wrap items-end justify-between gap-4" data-reveal>
-              <h2 className="text-4xl md:text-5xl font-semibold tracking-tight">What VYRA checks</h2>
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight">What VYRA checks</h2>
               <span className="font-mono text-xs text-[#22D3EE]">EXIF · XMP · C2PA · PNG · WebP</span>
             </div>
             <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {FEATURES.map((feature, index) => (
-                <div key={feature.title} data-reveal style={{ transitionDelay: `${(index % 3) * 90}ms` }} className={`vyra-card relative overflow-hidden rounded-3xl border border-[#30313A] bg-[#191B20]/95 p-7 ${index === 0 ? 'lg:col-span-2' : ''} ${index === 3 ? 'lg:col-span-2' : ''}`}>
+                <div key={feature.title} data-reveal style={{ transitionDelay: `${(index % 3) * 90}ms` }} className={`vyra-card relative overflow-hidden rounded-3xl border border-[#30313A] bg-[#191B20]/95 p-5 sm:p-7 ${index === 0 ? 'lg:col-span-2' : ''} ${index === 3 ? 'lg:col-span-2' : ''}`}>
                   {index === 0 && (
                     <div className="vyra-scan-bars mb-8 flex h-24 items-end gap-1.5" aria-hidden="true">
                       {[34,58,42,78,52,92,64,100,48,84,60,72,40,88,56,68].map((h,i)=>(
@@ -704,20 +704,20 @@ export default function HomePage() {
         </section>
 
         {/* Use cases */}
-        <section className="max-w-6xl mx-auto px-5 md:px-8 py-20 md:py-28">
+        <section className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-14 sm:py-20 md:py-28">
           <div className="flex flex-wrap items-end justify-between gap-4" data-reveal>
-            <h2 className="text-4xl md:text-5xl font-semibold tracking-tight">Use cases</h2>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight">Use cases</h2>
             <span className="font-mono text-xs text-[#F472B6]">Before you send it out</span>
           </div>
           <div className="mt-12 border-t border-[#30313A]">
             {USE_CASES.map((useCase, index) => (
-              <a key={useCase.title} href="#tool" data-reveal style={{ transitionDelay: `${index * 90}ms` }} className="vyra-editorial-row group grid grid-cols-[auto_1fr_auto] items-center gap-5 md:gap-10 border-b border-[#30313A] py-8 md:py-10">
+              <a key={useCase.title} href="#tool" data-reveal style={{ transitionDelay: `${index * 90}ms` }} className="vyra-editorial-row group grid grid-cols-[auto_1fr_auto] items-center gap-4 sm:gap-5 md:gap-10 border-b border-[#30313A] py-8 md:py-10">
                 <span className="font-mono text-sm text-[#8B72FF]">{String(index + 1).padStart(2, '0')}</span>
                 <span>
-                  <span className="block text-2xl md:text-4xl font-semibold tracking-tight transition-colors group-hover:text-[#B6A5FF]">{useCase.title}</span>
+                  <span className="block text-xl sm:text-2xl md:text-4xl font-semibold tracking-tight transition-colors group-hover:text-[#B6A5FF]">{useCase.title}</span>
                   <span className="mt-2 block max-w-xl text-sm text-[#A7AAB6] leading-relaxed">{useCase.body}</span>
                 </span>
-                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#30313A] text-xl transition-all duration-300 group-hover:border-[#8B72FF] group-hover:bg-[#8B72FF]/15 group-hover:translate-x-1 group-hover:-translate-y-1" aria-hidden="true">↗</span>
+                <span className="flex h-10 w-10 shrink-0 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-[#30313A] text-lg sm:text-xl transition-all duration-300 group-hover:border-[#8B72FF] group-hover:bg-[#8B72FF]/15 group-hover:translate-x-1 group-hover:-translate-y-1" aria-hidden="true">↗</span>
               </a>
             ))}
           </div>
@@ -725,7 +725,7 @@ export default function HomePage() {
 
         {/* FAQ */}
         <section id="faq" className="border-t border-[#30313A] bg-[#14151A] scroll-mt-24">
-          <div className="max-w-4xl mx-auto px-5 md:px-8 py-20 md:py-28">
+          <div className="max-w-4xl mx-auto px-4 sm:px-5 md:px-8 py-14 sm:py-20 md:py-28">
             <h2 data-reveal className="text-3xl md:text-4xl font-semibold tracking-tight text-center">
               FAQ
             </h2>
@@ -735,9 +735,9 @@ export default function HomePage() {
                   key={faq.q}
                   data-reveal
                   style={{ transitionDelay: `${index * 60}ms` }}
-                  className="group rounded-2xl border border-[#30313A] bg-[#191B20] px-5 py-4 hover:border-[#8B72FF]/40"
+                  className="group rounded-2xl border border-[#30313A] bg-[#191B20] px-4 py-4 sm:px-5 hover:border-[#8B72FF]/40"
                 >
-                  <summary className="cursor-pointer list-none font-medium flex items-center justify-between gap-4">
+                  <summary className="cursor-pointer list-none font-medium flex min-h-11 items-center justify-between gap-4">
                     {faq.q}
                     <span className="text-[#8B72FF] text-lg leading-none group-open:rotate-45 transition-transform">
                       +
@@ -748,13 +748,13 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div data-reveal className="vyra-border-beam mt-12 rounded-3xl border border-[#8B72FF]/40 bg-gradient-to-r from-[#8B72FF]/20 via-[#191B20] to-[#3DDC97]/15 p-8 text-center">
+            <div data-reveal className="vyra-border-beam mt-12 rounded-3xl border border-[#8B72FF]/40 bg-gradient-to-r from-[#8B72FF]/20 via-[#191B20] to-[#3DDC97]/15 p-6 sm:p-8 text-center">
               <h3 className="text-3xl md:text-4xl font-semibold tracking-tight">
                 See what is in <span className="vyra-shimmer">your image file.</span>
               </h3>
               <a
                 href="#tool"
-                className="vyra-neon mt-5 inline-block px-6 py-3 rounded-2xl font-medium text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
+                className="vyra-neon mt-5 flex min-h-12 w-full items-center justify-center px-6 py-3.5 rounded-2xl font-medium text-base sm:inline-flex sm:w-auto sm:text-sm transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0"
               >
                 Upload image
               </a>
@@ -764,9 +764,9 @@ export default function HomePage() {
       </main>
 
       <footer className="relative z-10 border-t border-[#30313A]">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <VyraLogo />
-          <nav className="flex items-center gap-6 text-sm text-[#A7AAB6]">
+          <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[#A7AAB6]">
             <a href="#tool" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Tool</a>
             <a href="#how" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">How it works</a>
             <a href="#evidence" className="vyra-nav-link hover:text-[#F5F5F7] transition-colors">Evidence</a>

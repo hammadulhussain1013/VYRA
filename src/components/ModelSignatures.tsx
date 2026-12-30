@@ -98,7 +98,7 @@ export function ModelSignatures() {
         }}
         aria-hidden="true"
       />
-      <div className="relative mx-auto max-w-6xl px-5 py-16 md:px-8 md:py-24">
+      <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-5 sm:py-16 md:px-8 md:py-24">
         <div data-reveal className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#B6A5FF]">
             Signature coverage
@@ -120,7 +120,7 @@ export function ModelSignatures() {
           ))}
         </ul>
 
-        <div className="mt-12 grid items-center gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="mt-10 grid items-center gap-10 sm:mt-12 lg:gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           {/* Orbit constellation. Decorative duplicate of the ledger. */}
           <div data-reveal className="relative mx-auto w-full max-w-[560px]">
             <div
@@ -160,7 +160,7 @@ export function ModelSignatures() {
                 ))}
               </div>
 
-              <div className="vyra-orbit-core absolute left-1/2 top-1/2 flex h-36 w-36 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[#8B72FF]/40 bg-[#191B20]/95 text-center shadow-[0_0_70px_rgba(139,114,255,0.35)] sm:h-44 sm:w-44">
+              <div className="vyra-orbit-core absolute left-1/2 top-1/2 flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[#8B72FF]/40 bg-[#191B20]/95 text-center shadow-[0_0_70px_rgba(139,114,255,0.35)] sm:h-44 sm:w-44">
                 <CoreMark />
                 <span className="mt-1 text-xs font-semibold tracking-[0.22em] text-[#F5F5F7]">
                   VYRA
@@ -190,7 +190,7 @@ export function ModelSignatures() {
               {SIGNATURES.map((item, index) => (
                 <li
                   key={item.name}
-                  className="vyra-ledger-row group relative flex items-center gap-3 overflow-hidden border-b border-[#30313A]/70 py-2.5 pl-1 pr-1 transition-colors duration-300 hover:bg-gradient-to-r hover:from-[#8B72FF]/12 hover:via-transparent hover:to-transparent sm:gap-4"
+                  className="vyra-ledger-row group relative flex items-center gap-3 overflow-hidden border-b border-[#30313A]/70 py-3 pl-1 pr-1 transition-colors duration-300 hover:bg-gradient-to-r hover:from-[#8B72FF]/12 hover:via-transparent hover:to-transparent sm:gap-4"
                 >
                   <span className="w-7 shrink-0 font-mono text-[11px] text-[#A7AAB6]">
                     {String(index + 1).padStart(2, '0')}
