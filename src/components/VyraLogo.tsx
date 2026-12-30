@@ -15,41 +15,35 @@ export function VyraLogo({ className = 'h-8 w-8', showWordmark = true }: VyraLog
         className={className}
         aria-hidden="true"
       >
+        <defs>
+          <linearGradient id="vyra-logo-gradient" x1="8" y1="10" x2="28" y2="28">
+            <stop offset="0%" stopColor="#22D3EE" />
+            <stop offset="55%" stopColor="#8B72FF" />
+            <stop offset="100%" stopColor="#F472B6" />
+          </linearGradient>
+        </defs>
         <rect
           x="1"
           y="1"
           width="34"
           height="34"
           rx="9"
-          fill="#EFF6FF"
-          stroke="#BFDBFE"
+          fill="#191B20"
+          stroke="#30313A"
           strokeWidth="1.25"
         />
         <path
-          d="M9.5 11.5L18 26.5L26.5 11.5"
-          stroke="#2563EB"
-          strokeWidth="2.4"
+          d="M9.5 11L18 26L26.5 11"
+          stroke="url(#vyra-logo-gradient)"
+          strokeWidth="2.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <path
-          d="M13.75 11.5L18 19L22.25 11.5"
-          stroke="#38BDF8"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="18" cy="11.5" r="1.5" fill="#0B1F3A" />
       </svg>
       {showWordmark && (
-        <div className="flex flex-col leading-none">
-          <span className="text-base font-semibold tracking-[0.14em] text-[#0B1F3A]">
-            VYRA
-          </span>
-          <span className="text-[10px] font-medium tracking-wide text-[#5B6B82] mt-0.5">
-            Your photos, your business.
-          </span>
-        </div>
+        <span className="text-base font-semibold tracking-[0.14em] text-[#F5F5F7]">
+          VYRA
+        </span>
       )}
     </div>
   );

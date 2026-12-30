@@ -7,9 +7,9 @@ import type { PixelScanResult } from '../watermark/scanner';
 
 export interface SourceAttributionSummary {
   aiStatus:
-    | 'AI-made, and its own labels say so'
-    | 'Probably AI-made, from the pixels alone'
-    | 'No AI labels hiding in this file';
+    | 'AI metadata found'
+    | 'Likely AI-generated (pixel signal)'
+    | 'No AI metadata found';
   likelySource: string;
   basis: 'c2pa' | 'xmp' | 'exif' | 'pixel_only' | 'none';
   summary: string;
@@ -35,10 +35,10 @@ export function computeSourceAttribution(
   if (c2pa) {
     const inferred = isSynthIdIssuer(c2pa.attributedAi);
     return {
-      aiStatus: 'AI-made, and its own labels say so',
+      aiStatus: 'AI metadata found',
       likelySource: c2pa.attributedAi,
       basis: 'c2pa',
-      summary: `It points to ${c2pa.attributedAi}, and those labels are now removed.`,
+      summary: `Source: ${c2pa.attributedAi}. Metadata removed.`,
       synthIdInferredByIssuer: inferred,
       synthIdAttributedAi: inferred
         ? `${c2pa.attributedAi} (inferred via C2PA issuer)`
@@ -48,10 +48,10 @@ export function computeSourceAttribution(
 
   if (xmp) {
     return {
-      aiStatus: 'AI-made, and its own labels say so',
+      aiStatus: 'AI metadata found',
       likelySource: xmp.attributedAi,
       basis: 'xmp',
-      summary: `It points to ${xmp.attributedAi}, and those labels are now removed.`,
+      summary: `Source: ${xmp.attributedAi}. Metadata removed.`,
       synthIdInferredByIssuer: false,
       synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
     };
@@ -59,10 +59,10 @@ export function computeSourceAttribution(
 
   if (exif) {
     return {
-      aiStatus: 'AI-made, and its own labels say so',
+      aiStatus: 'AI metadata found',
       likelySource: exif.attributedAi,
       basis: 'exif',
-      summary: `It points to ${exif.attributedAi}, and those labels are now removed.`,
+      summary: `Source: ${exif.attributedAi}. Metadata removed.`,
       synthIdInferredByIssuer: false,
       synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
     };
@@ -70,10 +70,10 @@ export function computeSourceAttribution(
 
   if (findings.length > 0) {
     return {
-      aiStatus: 'AI-made, and its own labels say so',
-      likelySource: 'AI-made, though it does not name the tool',
+      aiStatus: 'AI metadata found',
+      likelySource: 'AI-generated, tool not named',
       basis: 'exif',
-      summary: 'AI-made, though it does not name the tool. Those labels are now removed.',
+      summary: 'AI metadata found and removed.',
       synthIdInferredByIssuer: false,
       synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
     };
@@ -81,20 +81,20 @@ export function computeSourceAttribution(
 
   if (hasPixelSignal) {
     return {
-      aiStatus: 'Probably AI-made, from the pixels alone',
-      likelySource: 'Probably AI-made, but the tool is not named',
+      aiStatus: 'Likely AI-generated (pixel signal)',
+      likelySource: 'Unknown',
       basis: 'pixel_only',
-      summary: 'The pixels hint at AI, even though the file carries no labels.',
+      summary: 'Pixel signal only. No metadata found.',
       synthIdInferredByIssuer: false,
       synthIdAttributedAi: 'Google or OpenAI (heuristic)',
     };
   }
 
   return {
-    aiStatus: 'No AI labels hiding in this file',
-    likelySource: 'Nothing in the file gives it away',
+    aiStatus: 'No AI metadata found',
+    likelySource: 'Unknown',
     basis: 'none',
-    summary: 'No AI labels were hiding in this file.',
+    summary: 'No AI metadata found.',
     synthIdInferredByIssuer: false,
     synthIdAttributedAi: 'Not detected',
   };

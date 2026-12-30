@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VYRA - Your photos, your business",
+  title: "VYRA - Lossless metadata removal",
   description:
-    "See the hidden labels travelling with your photos, remove them, and keep every pixel exactly as it was. Everything runs in your browser, so your files stay yours.",
+    "VYRA removes metadata from JPEG, PNG, and WebP images. Lossless mode keeps pixel data identical, verified by SHA-256.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
