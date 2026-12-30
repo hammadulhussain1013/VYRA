@@ -592,21 +592,22 @@ export default function HomePage() {
           </div>
 
           {/* Pipeline */}
-          <div className="vyra-pipeline relative mt-8 rounded-3xl border border-[#30313A] bg-[#14151A] px-6 py-7 md:px-10" aria-hidden="true">
+          <div className="vyra-pipeline relative mt-8 rounded-3xl border border-[#30313A] bg-[#14151A] px-6 py-8 md:px-10" aria-hidden="true">
             <div className="relative flex items-start justify-between">
-              <span className="absolute left-8 right-8 top-5 h-px bg-[#30313A]" />
-              <span className="vyra-pipeline-line absolute left-8 top-5 h-px bg-gradient-to-r from-[#22D3EE] via-[#8B72FF] to-[#3DDC97] transition-all duration-1000" style={{ width: hasResult ? 'calc(100% - 4rem)' : processing ? '48%' : '0%' }} />
+              <span className="absolute left-10 right-10 top-5 h-px bg-[#30313A]" />
+              <span className="vyra-pipeline-line absolute left-10 top-5 h-px transition-all duration-1000" style={{ width: hasResult ? 'calc(100% - 5rem)' : processing ? '48%' : '0%' }} />
               {[
                 { label: 'Scan', sub: 'Read container', state: hasResult ? 'is-done' : processing ? 'is-active' : '' },
                 { label: 'Strip', sub: 'Remove metadata', state: hasResult ? 'is-done' : processing ? 'is-active' : '' },
                 { label: 'Verify', sub: 'SHA-256 check', state: hasResult ? 'is-done' : '' },
               ].map((node) => (
-                <div key={node.label} className={`vyra-pipeline-node ${node.state} relative z-10 flex w-24 flex-col items-center text-center`}>
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition-all duration-500 ${node.state === 'is-done' ? 'border-[#3DDC97] bg-[#3DDC97]/15 text-[#3DDC97]' : node.state === 'is-active' ? 'border-[#8B72FF] bg-[#8B72FF]/20 text-[#B6A5FF] animate-pulse' : 'border-[#30313A] bg-[#191B20] text-[#A7AAB6]'}`}>
-                    {node.state === 'is-done' ? <CheckIcon /> : node.label[0]}
+                <div key={node.label} className="relative z-10 flex w-32 flex-col items-center text-center">
+                  <span className={`flex h-10 items-center gap-2 bg-[#14151A] px-3 text-sm font-semibold transition-colors duration-500 ${node.state === 'is-done' ? 'text-[#3DDC97]' : node.state === 'is-active' ? 'text-[#B6A5FF]' : 'text-[#F5F5F7]'}`}>
+                    <span className={`h-2.5 w-2.5 flex-none rounded-full transition-all duration-500 ${node.state === 'is-done' ? 'bg-[#3DDC97] shadow-[0_0_12px_rgba(61,220,151,0.8)]' : node.state === 'is-active' ? 'animate-pulse bg-[#8B72FF] shadow-[0_0_12px_rgba(139,114,255,0.9)]' : 'bg-[#454959]'}`} />
+                    {node.label}
+                    {node.state === 'is-done' && <CheckIcon />}
                   </span>
-                  <span className="mt-2.5 text-sm font-semibold">{node.label}</span>
-                  <span className="text-xs text-[#A7AAB6]">{node.sub}</span>
+                  <span className="mt-1 text-xs text-[#A7AAB6]">{node.sub}</span>
                 </div>
               ))}
             </div>
