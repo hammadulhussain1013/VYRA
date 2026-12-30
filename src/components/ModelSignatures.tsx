@@ -120,7 +120,7 @@ export function ModelSignatures() {
           ))}
         </ul>
 
-        <div className="mt-10 grid min-w-0 items-center gap-10 sm:mt-12 lg:gap-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="mt-10 grid grid-cols-1 min-w-0 items-center gap-10 sm:mt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           {/* Orbit constellation. Decorative duplicate of the ledger. */}
           <div data-reveal className="vyra-side-pad relative mx-auto w-full min-w-0 max-w-[560px]">
             <div
