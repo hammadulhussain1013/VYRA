@@ -18,6 +18,8 @@ export interface StripMetadataResult {
   pixelDataIdentical: boolean;
   originalSize: number;
   cleanedSize: number;
+  /** EXIF orientation (2-8) kept in a minimal EXIF block, or the orientation already present. */
+  orientationPreserved: number | null;
 }
 
 const AI_SOFTWARE_PATTERNS = [
@@ -135,16 +137,128 @@ function containsAiKeywords(text: string): boolean {
 }
 
 // ============================================================================
+// EXIF orientation preservation
+// Removing EXIF must not rotate the displayed image. When an EXIF block is
+// removed and it carried a non-default orientation, replace it with a
+// minimal EXIF block containing only the Orientation tag. The stored pixels
+// are untouched, so the image displays exactly as before.
+// ============================================================================
+
+function readTiffOrientation(tiff: Uint8Array): number | null {
+  if (tiff.length < 8) return null;
+  const littleEndian = tiff[0] === 0x49 && tiff[1] === 0x49; // "II"
+  const bigEndian = tiff[0] === 0x4d && tiff[1] === 0x4d; // "MM"
+  if (!littleEndian && !bigEndian) return null;
+
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+  const read16 = (offset: number) => view.getUint16(offset, littleEndian);
+  const read32 = (offset: number) => view.getUint32(offset, littleEndian);
+  if (read16(2) !== 42) return null;
+
+  const ifdOffset = read32(4);
+  if (ifdOffset + 2 > tiff.length) return null;
+  const entryCount = read16(ifdOffset);
+
+  for (let i = 0; i < entryCount; i++) {
+    const entryOffset = ifdOffset + 2 + i * 12;
+    if (entryOffset + 12 > tiff.length) break;
+    if (read16(entryOffset) !== 0x0112) continue; // Orientation tag
+    const type = read16(entryOffset + 2);
+    const count = read32(entryOffset + 4);
+    if (type !== 3 || count < 1) return null; // SHORT, at least one value
+    const orientation = read16(entryOffset + 8);
+    return orientation >= 1 && orientation <= 8 ? orientation : null;
+  }
+  return null;
+}
+
+function readExifOrientation(payload: Uint8Array): number | null {
+  const hasExifHeader =
+    payload.length >= 6 &&
+    payload[0] === 0x45 && // E
+    payload[1] === 0x78 && // x
+    payload[2] === 0x69 && // i
+    payload[3] === 0x66 && // f
+    payload[4] === 0x00 &&
+    payload[5] === 0x00;
+  return readTiffOrientation(hasExifHeader ? payload.slice(6) : payload);
+}
+
+function buildMinimalTiffOrientation(orientation: number): Uint8Array {
+  const tiff = new Uint8Array(26);
+  const view = new DataView(tiff.buffer);
+  tiff.set([0x49, 0x49], 0); // "II" little-endian
+  view.setUint16(2, 42, true);
+  view.setUint32(4, 8, true); // IFD0 offset
+  view.setUint16(8, 1, true); // one entry
+  view.setUint16(10, 0x0112, true); // Orientation
+  view.setUint16(12, 3, true); // SHORT
+  view.setUint32(14, 1, true); // count
+  view.setUint16(18, orientation, true);
+  view.setUint32(22, 0, true); // no next IFD
+  return tiff;
+}
+
+function buildJpegExifOrientationSegment(orientation: number): Uint8Array {
+  const header = new TextEncoder().encode('Exif\0\0');
+  const payload = concatUint8Arrays([header, buildMinimalTiffOrientation(orientation)]);
+  const segment = new Uint8Array(4 + payload.length);
+  const length = payload.length + 2;
+  segment[0] = 0xff;
+  segment[1] = 0xe1; // APP1
+  segment[2] = (length >> 8) & 0xff;
+  segment[3] = length & 0xff;
+  segment.set(payload, 4);
+  return segment;
+}
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let k = 0; k < 8; k++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildPngChunk(type: string, data: Uint8Array): Uint8Array {
+  const chunk = new Uint8Array(12 + data.length);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, data.length, false);
+  chunk.set(new TextEncoder().encode(type), 4);
+  chunk.set(data, 8);
+  view.setUint32(8 + data.length, crc32(chunk.slice(4, 8 + data.length)), false);
+  return chunk;
+}
+
+function buildWebpChunk(fourCC: string, payload: Uint8Array): Uint8Array {
+  const pad = payload.length % 2;
+  const chunk = new Uint8Array(8 + payload.length + pad);
+  chunk.set(new TextEncoder().encode(fourCC), 0);
+  new DataView(chunk.buffer).setUint32(4, payload.length, true);
+  chunk.set(payload, 8);
+  return chunk;
+}
+
+// ============================================================================
 // JPEG Stripping
 // ============================================================================
 
 function stripJpeg(
   bytes: Uint8Array,
   options: StripMetadataOptions
-): { cleanedBytes: Uint8Array; removedSegments: string[]; pixelRegion: Uint8Array } {
+): {
+  cleanedBytes: Uint8Array;
+  removedSegments: string[];
+  pixelRegion: Uint8Array;
+  orientationPreserved: number | null;
+} {
   const out: Uint8Array[] = [];
   const pixelParts: Uint8Array[] = [];
   const removedSegments: string[] = [];
+  let orientationPreserved: number | null = null;
 
   // Write SOI (FF D8)
   out.push(bytes.slice(0, 2));
@@ -210,17 +324,24 @@ function stripJpeg(
     if (marker === 0xe1) {
       const headerStr = new TextDecoder('latin1').decode(payload.slice(0, 29));
       if (headerStr.startsWith('Exif\0\0')) {
-        if (options.removeAllMetadata) {
-          removedSegments.push('JPEG APP1 (EXIF)');
-          offset = segEnd;
-          continue;
-        }
+        const orientation = readExifOrientation(payload);
         const exifText = new TextDecoder('latin1').decode(payload);
-        if (containsAiKeywords(exifText)) {
-          removedSegments.push('JPEG APP1 (EXIF with AI tags)');
+        if (options.removeAllMetadata || containsAiKeywords(exifText)) {
+          if (orientation !== null && orientation !== 1 && orientationPreserved === null) {
+            out.push(buildJpegExifOrientationSegment(orientation));
+            orientationPreserved = orientation;
+            removedSegments.push('JPEG APP1 (EXIF replaced with orientation only)');
+          } else {
+            removedSegments.push(
+              options.removeAllMetadata
+                ? 'JPEG APP1 (EXIF)'
+                : 'JPEG APP1 (EXIF with AI tags)'
+            );
+          }
           offset = segEnd;
           continue;
         }
+        if (orientation !== null) orientationPreserved = orientation;
       } else if (headerStr.startsWith('http://ns.adobe.com/xap/1.0/\0')) {
         if (options.removeAllMetadata) {
           removedSegments.push('JPEG APP1 (XMP)');
@@ -285,6 +406,7 @@ function stripJpeg(
     cleanedBytes: concatUint8Arrays(out),
     removedSegments,
     pixelRegion: concatUint8Arrays(pixelParts),
+    orientationPreserved,
   };
 }
 
@@ -295,10 +417,16 @@ function stripJpeg(
 function stripPng(
   bytes: Uint8Array,
   options: StripMetadataOptions
-): { cleanedBytes: Uint8Array; removedSegments: string[]; pixelRegion: Uint8Array } {
+): {
+  cleanedBytes: Uint8Array;
+  removedSegments: string[];
+  pixelRegion: Uint8Array;
+  orientationPreserved: number | null;
+} {
   const out: Uint8Array[] = [bytes.slice(0, 8)];
   const pixelParts: Uint8Array[] = [];
   const removedSegments: string[] = [];
+  let orientationPreserved: number | null = null;
 
   let offset = 8;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -331,17 +459,22 @@ function stripPng(
     }
 
     if (type === 'eXIf') {
-      if (options.removeAllMetadata) {
-        removedSegments.push('PNG eXIf');
-        offset = chunkEnd;
-        continue;
-      }
+      const orientation = readExifOrientation(data);
       const text = new TextDecoder('latin1').decode(data);
-      if (containsAiKeywords(text)) {
-        removedSegments.push('PNG eXIf (AI tags)');
+      if (options.removeAllMetadata || containsAiKeywords(text)) {
+        if (orientation !== null && orientation !== 1 && orientationPreserved === null) {
+          out.push(buildPngChunk('eXIf', buildMinimalTiffOrientation(orientation)));
+          orientationPreserved = orientation;
+          removedSegments.push('PNG eXIf (replaced with orientation only)');
+        } else {
+          removedSegments.push(
+            options.removeAllMetadata ? 'PNG eXIf' : 'PNG eXIf (AI tags)'
+          );
+        }
         offset = chunkEnd;
         continue;
       }
+      if (orientation !== null) orientationPreserved = orientation;
     }
 
     out.push(chunk);
@@ -357,6 +490,7 @@ function stripPng(
     cleanedBytes: concatUint8Arrays(out),
     removedSegments,
     pixelRegion: concatUint8Arrays(pixelParts),
+    orientationPreserved,
   };
 }
 
@@ -367,10 +501,16 @@ function stripPng(
 function stripWebp(
   bytes: Uint8Array,
   options: StripMetadataOptions
-): { cleanedBytes: Uint8Array; removedSegments: string[]; pixelRegion: Uint8Array } {
+): {
+  cleanedBytes: Uint8Array;
+  removedSegments: string[];
+  pixelRegion: Uint8Array;
+  orientationPreserved: number | null;
+} {
   const chunks: Uint8Array[] = [];
   const pixelParts: Uint8Array[] = [];
   const removedSegments: string[] = [];
+  let orientationPreserved: number | null = null;
 
   let offset = 12;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -394,13 +534,22 @@ function stripWebp(
     }
 
     if (fourCC === 'EXIF') {
+      const orientation = readExifOrientation(payload);
       const text = new TextDecoder('latin1').decode(payload);
       if (options.removeAllMetadata || containsAiKeywords(text)) {
-        removedSegments.push('WebP EXIF');
-        removedExif = true;
+        if (orientation !== null && orientation !== 1 && orientationPreserved === null) {
+          // Keep an orientation-only EXIF chunk, so the VP8X EXIF flag stays set.
+          chunks.push(buildWebpChunk('EXIF', buildMinimalTiffOrientation(orientation)));
+          orientationPreserved = orientation;
+          removedSegments.push('WebP EXIF (replaced with orientation only)');
+        } else {
+          removedSegments.push('WebP EXIF');
+          removedExif = true;
+        }
         offset = chunkEnd;
         continue;
       }
+      if (orientation !== null) orientationPreserved = orientation;
     }
 
     if (fourCC === 'XMP ') {
@@ -458,7 +607,106 @@ function stripWebp(
     cleanedBytes: concatUint8Arrays([header, body]),
     removedSegments,
     pixelRegion: concatUint8Arrays(pixelParts),
+    orientationPreserved,
   };
+}
+
+// ============================================================================
+// Independent pixel-region extraction for verification
+// Extracts the render-critical compressed data directly from a file, without
+// going through the stripping logic. Comparing the extraction from the
+// original with the extraction from the cleaned file proves the pixel data
+// and its decoding parameters survived byte-for-byte.
+// ============================================================================
+
+function extractJpegPixelRegion(bytes: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let offset = 2; // skip SOI
+
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 0xff) break;
+    while (offset < bytes.length - 1 && bytes[offset + 1] === 0xff) offset++;
+    if (offset >= bytes.length - 1) break;
+    const marker = bytes[offset + 1];
+
+    if (marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+      parts.push(bytes.slice(offset, offset + 2));
+      offset += 2;
+      if (marker === 0xd9) break;
+      continue;
+    }
+
+    if (marker === 0xda) {
+      // SOS: scan header plus entropy-coded data through EOI
+      parts.push(bytes.slice(offset));
+      break;
+    }
+
+    if (offset + 4 > bytes.length) break;
+    const segLength = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    const segEnd = Math.min(offset + 2 + segLength, bytes.length);
+
+    // APP0 (JFIF), APP2 (ICC profile), SOF/DHT/DAC, DQT, DRI
+    if (
+      marker === 0xe0 ||
+      marker === 0xe2 ||
+      (marker >= 0xc0 && marker <= 0xcf) ||
+      marker === 0xdb ||
+      marker === 0xdd
+    ) {
+      parts.push(bytes.slice(offset, segEnd));
+    }
+    offset = segEnd;
+  }
+  return concatUint8Arrays(parts);
+}
+
+function extractPngPixelRegion(bytes: Uint8Array): Uint8Array {
+  const renderCritical = new Set([
+    'IHDR',
+    'PLTE',
+    'tRNS',
+    'iCCP',
+    'gAMA',
+    'sRGB',
+    'cHRM',
+    'IDAT',
+  ]);
+  const parts: Uint8Array[] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 8;
+
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset, false);
+    const type = new TextDecoder('ascii').decode(bytes.slice(offset + 4, offset + 8));
+    const chunkEnd = Math.min(offset + 12 + length, bytes.length);
+    if (renderCritical.has(type)) parts.push(bytes.slice(offset, chunkEnd));
+    offset = chunkEnd;
+    if (type === 'IEND') break;
+  }
+  return concatUint8Arrays(parts);
+}
+
+function extractWebpPixelRegion(bytes: Uint8Array): Uint8Array {
+  const renderCritical = new Set(['VP8 ', 'VP8L', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
+  const parts: Uint8Array[] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 12;
+
+  while (offset + 8 <= bytes.length) {
+    const fourCC = new TextDecoder('ascii').decode(bytes.slice(offset, offset + 4));
+    const size = view.getUint32(offset + 4, true);
+    const chunkEnd = Math.min(offset + 8 + size + (size % 2), bytes.length);
+    if (renderCritical.has(fourCC)) parts.push(bytes.slice(offset, chunkEnd));
+    offset = chunkEnd;
+  }
+  return concatUint8Arrays(parts);
+}
+
+function extractPixelRegion(bytes: Uint8Array, format: ImageFormat): Uint8Array {
+  if (format === 'jpeg') return extractJpegPixelRegion(bytes);
+  if (format === 'png') return extractPngPixelRegion(bytes);
+  return extractWebpPixelRegion(bytes);
 }
 
 // ============================================================================
@@ -472,33 +720,18 @@ export async function stripContainerMetadata(
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   const format = detectFormat(bytes);
 
-  let result: { cleanedBytes: Uint8Array; removedSegments: string[]; pixelRegion: Uint8Array };
-  let pixelRegionBefore: Uint8Array;
+  const result =
+    format === 'jpeg'
+      ? stripJpeg(bytes, options)
+      : format === 'png'
+        ? stripPng(bytes, options)
+        : stripWebp(bytes, options);
 
-  if (format === 'jpeg') {
-    const before = stripJpeg(bytes, options);
-    pixelRegionBefore = before.pixelRegion;
-    result = before;
-  } else if (format === 'png') {
-    const before = stripPng(bytes, options);
-    pixelRegionBefore = before.pixelRegion;
-    result = before;
-  } else {
-    const before = stripWebp(bytes, options);
-    pixelRegionBefore = before.pixelRegion;
-    result = before;
-  }
-
-  // Re-extract pixel region from cleanedBytes to independently verify byte-identity
-  let pixelRegionAfter: Uint8Array;
-  if (format === 'jpeg') {
-    pixelRegionAfter = stripJpeg(result.cleanedBytes, options).pixelRegion;
-  } else if (format === 'png') {
-    pixelRegionAfter = stripPng(result.cleanedBytes, options).pixelRegion;
-  } else {
-    pixelRegionAfter = stripWebp(result.cleanedBytes, options).pixelRegion;
-  }
-
+  // Independently extract the render-critical pixel data from the original
+  // and from the cleaned file, then compare hashes. This does not reuse the
+  // stripping pass, so a stripping bug cannot hide behind its own output.
+  const pixelRegionBefore = extractPixelRegion(bytes, format);
+  const pixelRegionAfter = extractPixelRegion(result.cleanedBytes, format);
   const pixelHashBefore = await sha256Hex(pixelRegionBefore);
   const pixelHashAfter = await sha256Hex(pixelRegionAfter);
 
@@ -508,8 +741,10 @@ export async function stripContainerMetadata(
     removedSegments: result.removedSegments,
     pixelHashBefore,
     pixelHashAfter,
-    pixelDataIdentical: pixelHashBefore === pixelHashAfter,
+    pixelDataIdentical:
+      pixelRegionBefore.length > 0 && pixelHashBefore === pixelHashAfter,
     originalSize: bytes.length,
     cleanedSize: result.cleanedBytes.length,
+    orientationPreserved: result.orientationPreserved,
   };
 }

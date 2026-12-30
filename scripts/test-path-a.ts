@@ -43,6 +43,21 @@ function concat(arrays: Uint8Array[]): Uint8Array {
   return out;
 }
 
+function makeExifTiff(orientation: number, trailingText = ''): Uint8Array {
+  const tiff = new Uint8Array(26);
+  const view = new DataView(tiff.buffer);
+  tiff.set([0x49, 0x49], 0); // "II"
+  view.setUint16(2, 42, true);
+  view.setUint32(4, 8, true);
+  view.setUint16(8, 1, true);
+  view.setUint16(10, 0x0112, true); // Orientation
+  view.setUint16(12, 3, true); // SHORT
+  view.setUint32(14, 1, true);
+  view.setUint16(18, orientation, true);
+  view.setUint32(22, 0, true);
+  return concat([tiff, new TextEncoder().encode(trailingText)]);
+}
+
 async function runTests() {
   // 1. JPEG test
   const enc = new TextEncoder();
@@ -114,6 +129,74 @@ async function runTests() {
   assert.ok(!webpCleanedText.includes('webp-c2pa-data'));
   assert.ok(!webpCleanedText.includes('trainedAlgorithmicMedia'));
   console.log('✓ WebP Path A test passed (pixel hash:', webpRes.pixelHashAfter.slice(0, 16) + '...)');
+
+  // 4. JPEG orientation preservation: EXIF with AI tags is replaced by an
+  // orientation-only EXIF block, pixels stay byte-identical.
+  const jpegOrientBytes = concat([
+    new Uint8Array([0xff, 0xd8]),
+    makeJpegSegment(
+      0xe1,
+      concat([enc.encode('Exif\0\0'), makeExifTiff(6, 'Software: Stable Diffusion')])
+    ),
+    new Uint8Array([0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0xaa, 0xbb, 0xcc, 0xff, 0xd9]),
+  ]);
+  const jpegOrientRes = await stripContainerMetadata(jpegOrientBytes);
+  assert.equal(jpegOrientRes.pixelDataIdentical, true);
+  assert.equal(jpegOrientRes.pixelHashBefore, jpegOrientRes.pixelHashAfter);
+  assert.equal(jpegOrientRes.orientationPreserved, 6);
+  assert.ok(
+    jpegOrientRes.removedSegments.some((s) => s.includes('orientation only'))
+  );
+  const jpegOrientText = new TextDecoder('latin1').decode(jpegOrientRes.cleanedBytes);
+  assert.ok(!jpegOrientText.includes('Stable Diffusion'));
+  assert.ok(jpegOrientText.includes('Exif'));
+  // SOI (2) + minimal APP1 segment (4 + 6 + 26) + scan data (15)
+  assert.equal(jpegOrientRes.cleanedSize, 53);
+  const jpegOrientAllRes = await stripContainerMetadata(jpegOrientBytes, {
+    removeAllMetadata: true,
+  });
+  assert.equal(jpegOrientAllRes.orientationPreserved, 6);
+  assert.equal(jpegOrientAllRes.pixelDataIdentical, true);
+  console.log('✓ JPEG orientation preservation test passed');
+
+  // 5. PNG orientation preservation via a rebuilt eXIf chunk.
+  const pngOrientBytes = concat([
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    makePngChunk('IHDR', new Uint8Array(13)),
+    makePngChunk('eXIf', makeExifTiff(3, 'Stable Diffusion')),
+    makePngChunk('IDAT', new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])),
+    makePngChunk('IEND', new Uint8Array(0)),
+  ]);
+  const pngOrientRes = await stripContainerMetadata(pngOrientBytes);
+  assert.equal(pngOrientRes.pixelDataIdentical, true);
+  assert.equal(pngOrientRes.orientationPreserved, 3);
+  const pngOrientText = new TextDecoder('latin1').decode(pngOrientRes.cleanedBytes);
+  assert.ok(!pngOrientText.includes('Stable Diffusion'));
+  assert.ok(pngOrientText.includes('eXIf'));
+  console.log('✓ PNG orientation preservation test passed');
+
+  // 6. WebP orientation preservation keeps the VP8X EXIF flag set.
+  const vp8xOrient = new Uint8Array(10);
+  vp8xOrient[0] = 0x08; // EXIF flag
+  const webpOrientBody = concat([
+    makeWebpChunk('VP8X', vp8xOrient),
+    makeWebpChunk('EXIF', makeExifTiff(8, 'Gemini')),
+    makeWebpChunk('VP8 ', new Uint8Array([0xde, 0xad, 0xbe, 0xef])),
+  ]);
+  const webpOrientHeader = new Uint8Array(12);
+  webpOrientHeader.set(enc.encode('RIFF'), 0);
+  new DataView(webpOrientHeader.buffer).setUint32(4, 4 + webpOrientBody.length, true);
+  webpOrientHeader.set(enc.encode('WEBP'), 8);
+  const webpOrientRes = await stripContainerMetadata(
+    concat([webpOrientHeader, webpOrientBody])
+  );
+  assert.equal(webpOrientRes.pixelDataIdentical, true);
+  assert.equal(webpOrientRes.orientationPreserved, 8);
+  const webpOrientText = new TextDecoder('latin1').decode(webpOrientRes.cleanedBytes);
+  assert.ok(!webpOrientText.includes('Gemini'));
+  // VP8X payload starts at byte 20; its first byte holds the feature flags.
+  assert.equal(webpOrientRes.cleanedBytes[20] & 0x08, 0x08);
+  console.log('✓ WebP orientation preservation test passed');
 }
 
 runTests().catch((err) => {
