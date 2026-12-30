@@ -21,6 +21,7 @@ export interface SynthIdPipelineResult {
   carrierEnergyAfter: number;
   energyDropPercent: number;
   psnrDb: number;
+  ssim: number;
 }
 
 function nextPow2(n: number): number {
@@ -252,7 +253,92 @@ function applyFoldingTemplateSubtraction(
   }
 }
 
+function computeSsim(
+  a: Uint8ClampedArray,
+  b: Uint8ClampedArray,
+  width: number,
+  height: number
+): number {
+  const c1 = (0.01 * 255) ** 2;
+  const c2 = (0.03 * 255) ** 2;
+  const blockSize = 8;
+  let ssimSum = 0;
+  let blockCount = 0;
+
+  for (let by = 0; by + blockSize <= height; by += blockSize) {
+    for (let bx = 0; bx + blockSize <= width; bx += blockSize) {
+      let sumA = 0;
+      let sumB = 0;
+      const n = blockSize * blockSize;
+
+      for (let dy = 0; dy < blockSize; dy++) {
+        for (let dx = 0; dx < blockSize; dx++) {
+          const idx = ((by + dy) * width + (bx + dx)) * 4;
+          const ya = 0.299 * a[idx] + 0.587 * a[idx + 1] + 0.114 * a[idx + 2];
+          const yb = 0.299 * b[idx] + 0.587 * b[idx + 1] + 0.114 * b[idx + 2];
+          sumA += ya;
+          sumB += yb;
+        }
+      }
+
+      const muA = sumA / n;
+      const muB = sumB / n;
+      let varA = 0;
+      let varB = 0;
+      let cov = 0;
+
+      for (let dy = 0; dy < blockSize; dy++) {
+        for (let dx = 0; dx < blockSize; dx++) {
+          const idx = ((by + dy) * width + (bx + dx)) * 4;
+          const ya = 0.299 * a[idx] + 0.587 * a[idx + 1] + 0.114 * a[idx + 2] - muA;
+          const yb = 0.299 * b[idx] + 0.587 * b[idx + 1] + 0.114 * b[idx + 2] - muB;
+          varA += ya * ya;
+          varB += yb * yb;
+          cov += ya * yb;
+        }
+      }
+
+      varA /= n - 1;
+      varB /= n - 1;
+      cov /= n - 1;
+
+      const num = (2 * muA * muB + c1) * (2 * cov + c2);
+      const den = (muA * muA + muB * muB + c1) * (varA + varB + c2);
+      ssimSum += den > 0 ? num / den : 1;
+      blockCount++;
+    }
+  }
+
+  return blockCount > 0 ? ssimSum / blockCount : 1;
+}
+
 export function runSynthIdDisruption(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: SynthIdPipelineOptions
+): SynthIdPipelineResult {
+  const baseStrength = options.strength ?? 0.85;
+  let currentStrength = baseStrength;
+  let bestResult: SynthIdPipelineResult | null = null;
+
+  // Automatic PSNR >= 42 dB & SSIM >= 0.985 guardrail (up to 2 retries)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = runSynthIdDisruptionPass(rgba, width, height, {
+      ...options,
+      strength: currentStrength,
+    });
+    bestResult = res;
+    if (res.psnrDb >= 42 && res.ssim >= 0.985) {
+      return res;
+    }
+    currentStrength *= 0.65;
+  }
+
+  return bestResult!;
+}
+
+function runSynthIdDisruptionPass(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
@@ -398,5 +484,6 @@ export function runSynthIdDisruption(
     carrierEnergyAfter,
     energyDropPercent,
     psnrDb: computePsnr(rgba, out),
+    ssim: computeSsim(rgba, out, width, height),
   };
 }

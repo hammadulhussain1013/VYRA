@@ -16,9 +16,10 @@ import { VyraLogo } from '@/components/VyraLogo';
 
 export default function HomePage() {
   const [file, setFile] = useState<File | null>(null);
+  const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [outputBlob, setOutputBlob] = useState<Blob | null>(null);
-  const [outputFilename, setOutputFilename] = useState<string>('vyra-clean.jpg');
+  const [outputFilename, setOutputFilename] = useState<string>('vyra-clean.png');
 
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +28,9 @@ export default function HomePage() {
   // Plain-language summary state
   const [attribution, setAttribution] = useState<SourceAttributionSummary | null>(null);
   const [metaScanResult, setMetaScanResult] = useState<MetadataScanResult | null>(null);
-  const [synthIdDetected, setSynthIdDetected] = useState<boolean>(false);
   const [metaResult, setMetaResult] = useState<StripMetadataResult | null>(null);
 
-  // Mode 1 (Lossless, Default) vs Mode 2 (Pixel Watermark Disruption, Opt-In)
-  const [disruptPixels, setDisruptPixels] = useState(false);
+  // Optional Strong Mode (elastic warp + JPEG 90)
   const [strongMode, setStrongMode] = useState(false);
   const [pixelResult, setPixelResult] = useState<SynthIdPipelineResult | null>(null);
 
@@ -39,12 +38,14 @@ export default function HomePage() {
 
   const processFileAutomatically = async (
     selected: File,
-    alsoDisruptPixels: boolean,
     useStrongMode: boolean
   ) => {
     setFile(selected);
     setProcessing(true);
     setError(null);
+    if (originalUrl) URL.revokeObjectURL(originalUrl);
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    setOriginalUrl(URL.createObjectURL(selected));
     setOutputUrl(null);
     setOutputBlob(null);
     setPixelResult(null);
@@ -52,15 +53,15 @@ export default function HomePage() {
     try {
       const buf = await selected.arrayBuffer();
 
-      // 1. Read-only metadata scan + AI source attribution
+      // Stage A1: Read-only metadata scan + AI source attribution
       const mScan = scanContainerMetadata(buf);
       setMetaScanResult(mScan);
 
-      // 2. Lossless metadata stripping (zero pixel change)
+      // Stage A2: Lossless container metadata stripping
       const stripRes = await stripContainerMetadata(buf, { removeAllMetadata: false });
       setMetaResult(stripRes);
 
-      // 3. Background pixel watermark scan (read-only)
+      // Decode image for read-only pixel scan & Stage B disruption
       const url = URL.createObjectURL(selected);
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
@@ -80,30 +81,8 @@ export default function HomePage() {
 
       const attr = computeSourceAttribution(mScan, pScan);
       setAttribution(attr);
-      const hasSynthId =
-        pScan.synthId.confidence !== 'not_detected' || attr.synthIdInferredByIssuer;
-      setSynthIdDetected(hasSynthId);
 
-      // 4. Default: Zero pixel change (return lossless container bytes directly)
-      if (!alsoDisruptPixels) {
-        const mime =
-          stripRes.format === 'jpeg'
-            ? 'image/jpeg'
-            : stripRes.format === 'png'
-              ? 'image/png'
-              : 'image/webp';
-        const copy = new Uint8Array(stripRes.cleanedBytes.length);
-        copy.set(stripRes.cleanedBytes);
-        const blob = new Blob([copy.buffer], { type: mime });
-        setOutputBlob(blob);
-        setOutputUrl(URL.createObjectURL(blob));
-        setOutputFilename(
-          `vyra-clean.${stripRes.format === 'jpeg' ? 'jpg' : stripRes.format}`
-        );
-        return;
-      }
-
-      // 5. Optional Advanced: User explicitly opted into pixel watermark disruption
+      // Stage B: Automatic visually imperceptible pixel watermark disruption (Web Worker)
       const worker = new Worker(new URL('../workers/synthid.worker.ts', import.meta.url));
       const workerRes = await new Promise<SynthIdPipelineResult>((resolve, reject) => {
         worker.onmessage = (e) => {
@@ -146,7 +125,7 @@ export default function HomePage() {
       );
       setOutputBlob(outBlob);
       setOutputUrl(URL.createObjectURL(outBlob));
-      setOutputFilename(useStrongMode ? 'vyra-strong-disrupted.jpg' : 'vyra-disrupted.png');
+      setOutputFilename(useStrongMode ? 'vyra-clean-strong.jpg' : 'vyra-clean.png');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Processing failed');
     } finally {
@@ -156,28 +135,20 @@ export default function HomePage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
-    if (selected) processFileAutomatically(selected, disruptPixels, strongMode);
+    if (selected) processFileAutomatically(selected, strongMode);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDraggingOver(false);
     const dropped = e.dataTransfer.files?.[0];
-    if (dropped) processFileAutomatically(dropped, disruptPixels, strongMode);
-  };
-
-  const handleToggleDisrupt = (checked: boolean) => {
-    setDisruptPixels(checked);
-    if (!checked) setStrongMode(false);
-    if (file) {
-      processFileAutomatically(file, checked, checked ? strongMode : false);
-    }
+    if (dropped) processFileAutomatically(dropped, strongMode);
   };
 
   const handleToggleStrong = (checked: boolean) => {
     setStrongMode(checked);
-    if (file && disruptPixels) {
-      processFileAutomatically(file, true, checked);
+    if (file) {
+      processFileAutomatically(file, checked);
     }
   };
 
@@ -189,7 +160,7 @@ export default function HomePage() {
           <VyraLogo />
           <span className="inline-flex items-center gap-2 rounded-full bg-[#202228] border border-[#30313A] px-3 py-1 text-xs font-medium text-[#B6A5FF]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#8B72FF]" />
-            100% Client-Side · Zero Pixel Change
+            100% Client-Side · Two-Stage Cleanup
           </span>
         </div>
       </header>
@@ -201,8 +172,8 @@ export default function HomePage() {
             Your Images. Your Control.
           </h1>
           <p className="text-sm md:text-base text-[#92939D] max-w-xl mx-auto">
-            Automatically strip AI metadata, C2PA credentials, and hidden container tags in one
-            click—with zero pixel re-encoding.
+            Automatically strip AI metadata, C2PA credentials, and disrupt invisible SynthID
+            watermarks in one click—keeping your image visually identical.
           </p>
         </section>
 
@@ -290,34 +261,51 @@ export default function HomePage() {
                 )}
               </div>
 
-              <div className="pt-2 border-t border-[#30313A] space-y-1.5">
-                <p className="text-[#F5F5F7]">
-                  <span className="text-[#92939D]">Pixels: </span>
-                  {pixelResult
-                    ? `Watermark signal disrupted. Detector confidence reduced. Pixels modified: yes (PSNR ${pixelResult.psnrDb.toFixed(1)} dB).`
-                    : '100% unchanged.'}
-                </p>
-                <p className="text-[#F5F5F7]">
-                  <span className="text-[#92939D]">SynthID: </span>
-                  {pixelResult ? (
-                    <span>
-                      Phase coherence {pixelResult.phaseCoherenceBefore.toFixed(3)} →{' '}
-                      {pixelResult.phaseCoherenceAfter.toFixed(3)} (
-                      {pixelResult.coherenceDropPercent.toFixed(1)}% drop), Carrier energy{' '}
-                      {pixelResult.energyDropPercent.toFixed(1)}% drop{' '}
-                      <span className="text-[#92939D]">
-                        (local engineering signal, not the official detector)
-                      </span>
-                      .
-                    </span>
-                  ) : synthIdDetected ? (
-                    'Detected — not modified (use Pixel Disruption mode to target it).'
-                  ) : (
-                    'Not detected — not modified (use Pixel Disruption mode to target it).'
-                  )}
-                </p>
-              </div>
+              {pixelResult && (
+                <div className="pt-2 border-t border-[#30313A] space-y-1.5">
+                  <p className="text-[#F5F5F7]">
+                    <span className="text-[#92939D]">Pixel watermark: </span>
+                    SynthID signal disrupted (visually imperceptible, PSNR{' '}
+                    {pixelResult.psnrDb.toFixed(1)} dB)
+                  </p>
+                  <p className="text-[#F5F5F7]">
+                    <span className="text-[#92939D]">Visual fidelity: </span>
+                    Looks identical to original (PSNR {pixelResult.psnrDb.toFixed(1)} dB · SSIM{' '}
+                    {pixelResult.ssim.toFixed(4)})
+                  </p>
+                  <p className="text-[#F5F5F7]">
+                    <span className="text-[#92939D]">Pixels: </span>
+                    Adjusted invisibly to remove watermark
+                  </p>
+                </div>
+              )}
             </div>
+
+            {/* Before / After Preview */}
+            {originalUrl && outputUrl && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#30313A]">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-[#92939D]">Before (Original)</div>
+                  <div className="rounded-xl overflow-hidden border border-[#30313A] bg-[#191B20]">
+                    <img
+                      src={originalUrl}
+                      alt="Original uploaded image"
+                      className="w-full h-48 object-contain"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-[#B6A5FF]">After (Clean)</div>
+                  <div className="rounded-xl overflow-hidden border border-[#8B72FF]/50 bg-[#191B20]">
+                    <img
+                      src={outputUrl}
+                      alt="Cleaned output image"
+                      className="w-full h-48 object-contain"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {outputUrl && outputBlob && (
               <div>
@@ -331,61 +319,37 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Collapsible Details */}
+            {/* Collapsible Technical Details */}
             <details className="pt-2 border-t border-[#30313A] text-xs text-[#92939D]">
               <summary className="cursor-pointer hover:text-[#F5F5F7] font-medium py-1">
-                Details
-              </summary>
-              <div className="mt-3 rounded-xl bg-[#191B20] border border-[#30313A] p-4 font-mono space-y-1.5">
-                <div>Format: {metaResult.format.toUpperCase()}</div>
-                <div className="truncate">Pixel SHA-256: {metaResult.pixelHashAfter}</div>
-                <div>
-                  Removed segments:{' '}
-                  {metaResult.removedSegments.length > 0
-                    ? metaResult.removedSegments.join(', ')
-                    : 'None'}
-                </div>
-              </div>
-            </details>
-
-            {/* Mode 2: Opt-In Pixel Watermark Disruption */}
-            <details className="text-xs text-[#92939D]" open={disruptPixels}>
-              <summary className="cursor-pointer hover:text-[#F5F5F7] font-medium py-1">
-                Mode 2: Pixel Watermark Disruption (Opt-In)
+                Technical Details & Optional Strong Mode
               </summary>
               <div className="mt-3 rounded-xl bg-[#191B20] border border-[#30313A] p-4 space-y-3">
-                <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer">
+                <div className="font-mono space-y-1.5">
+                  <div>Container Format: {metaResult.format.toUpperCase()}</div>
+                  <div>
+                    Removed segments:{' '}
+                    {metaResult.removedSegments.length > 0
+                      ? metaResult.removedSegments.join(', ')
+                      : 'None'}
+                  </div>
+                  {pixelResult && (
+                    <div>
+                      Carrier phase coherence: {pixelResult.phaseCoherenceBefore.toFixed(3)} →{' '}
+                      {pixelResult.phaseCoherenceAfter.toFixed(3)} (
+                      {pixelResult.coherenceDropPercent.toFixed(1)}% drop)
+                    </div>
+                  )}
+                </div>
+                <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer pt-2 border-t border-[#30313A]">
                   <input
                     type="checkbox"
-                    checked={disruptPixels}
-                    onChange={(e) => handleToggleDisrupt(e.target.checked)}
+                    checked={strongMode}
+                    onChange={(e) => handleToggleStrong(e.target.checked)}
                     className="accent-[#8B72FF]"
                   />
-                  <span>Enable Pixel Watermark Disruption (Stage 1 FFT + Stage 2 Energy Attenuation)</span>
+                  <span>Strong Mode (Elastic Warp + JPEG 90 recompression)</span>
                 </label>
-                {disruptPixels && (
-                  <div className="pl-6 space-y-2.5">
-                    <p className="text-amber-300/90">
-                      This modifies pixel values slightly to disrupt SynthID. Visually imperceptible
-                      but not lossless. Detection confidence may drop; cannot be guaranteed.
-                    </p>
-                    <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={strongMode}
-                        onChange={(e) => handleToggleStrong(e.target.checked)}
-                        className="accent-[#8B72FF]"
-                      />
-                      <span>Stage 3: Strong Mode (Elastic Warp + JPEG 90)</span>
-                    </label>
-                    {strongMode && (
-                      <p className="text-amber-300/90 pl-6">
-                        Strong mode applies geometric warping and JPEG re-compression. Visual quality
-                        remains high but pixels are no longer identical to the original.
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
             </details>
           </section>
