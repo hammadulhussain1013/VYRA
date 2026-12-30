@@ -21,33 +21,33 @@ export function VyraLogo({ className = 'h-8 w-8', showWordmark = true }: VyraLog
           width="34"
           height="34"
           rx="9"
-          fill="#191B20"
-          stroke="#30313A"
+          fill="#EFF6FF"
+          stroke="#BFDBFE"
           strokeWidth="1.25"
         />
         <path
           d="M9.5 11.5L18 26.5L26.5 11.5"
-          stroke="#8B72FF"
+          stroke="#2563EB"
           strokeWidth="2.4"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
         <path
           d="M13.75 11.5L18 19L22.25 11.5"
-          stroke="#B6A5FF"
+          stroke="#38BDF8"
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="18" cy="11.5" r="1.5" fill="#F5F5F7" />
+        <circle cx="18" cy="11.5" r="1.5" fill="#0B1F3A" />
       </svg>
       {showWordmark && (
         <div className="flex flex-col leading-none">
-          <span className="text-base font-semibold tracking-[0.14em] text-[#F5F5F7]">
+          <span className="text-base font-semibold tracking-[0.14em] text-[#0B1F3A]">
             VYRA
           </span>
-          <span className="text-[10px] font-medium tracking-wide text-[#92939D] mt-0.5">
-            Image Intelligence, Refined.
+          <span className="text-[10px] font-medium tracking-wide text-[#5B6B82] mt-0.5">
+            Your photos, your business.
           </span>
         </div>
       )}

@@ -1,25 +1,289 @@
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #101114;
-  --bg-secondary: #191B20;
-  --bg-card: #202228;
-  --accent-primary: #8B72FF;
-  --accent-secondary: #B6A5FF;
-  --text-primary: #F5F5F7;
-  --text-secondary: #92939D;
-  --border-subtle: #30313A;
+  --bg-primary: #F7FAFF;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #EFF6FF;
+  --accent-primary: #2563EB;
+  --accent-secondary: #38BDF8;
+  --text-primary: #0B1F3A;
+  --text-secondary: #5B6B82;
+  --border-subtle: #DCE7F5;
+  /* Real, native fonts: what your device already reads beautifully. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", Times, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @theme inline {
   --color-background: var(--bg-primary);
   --color-foreground: var(--text-primary);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
 }
 
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* ------------------------------------------------------------------ */
+/* VYRA motion system: clean, subtle, reduced-motion aware            */
+/* ------------------------------------------------------------------ */
+
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes vyra-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vyra-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.005) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes vyra-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes vyra-scan {
+  0% {
+    top: 6%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 92%;
+    opacity: 0;
+  }
+}
+
+@keyframes vyra-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes vyra-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(37, 99, 235, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+@keyframes vyra-gradient {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes vyra-glow-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, 12px, 0) scale(1.06);
+  }
+}
+
+.vyra-fade-up {
+  animation: vyra-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vyra-pop {
+  animation: vyra-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vyra-float {
+  animation: vyra-float 3.2s ease-in-out infinite;
+}
+
+.vyra-dragging {
+  animation: vyra-pulse-ring 1.1s ease-out infinite;
+}
+
+.vyra-gradient-text {
+  background-size: 200% auto;
+  animation: vyra-gradient 6s ease-in-out infinite;
+}
+
+.vyra-hero-glow {
+  animation: vyra-glow-drift 11s ease-in-out infinite;
+}
+
+.vyra-scan-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.95), rgba(37, 99, 235, 0.95), transparent);
+  animation: vyra-scan 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.vyra-progress-bar {
+  animation: vyra-progress 1.4s ease-in-out infinite;
+}
+
+/* Scroll reveal: elements start soft, settle in when they enter view. */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* FAQ answers ease in when opened. */
+details[open] > p {
+  animation: vyra-fade-up 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* White and blue mesh, drifting slowly like light on water. */
+.vyra-page-bg {
+  background:
+    radial-gradient(900px 520px at 8% -120px, rgba(125, 211, 252, 0.45), transparent 62%),
+    radial-gradient(820px 520px at 92% -80px, rgba(147, 197, 253, 0.50), transparent 62%),
+    radial-gradient(700px 520px at 55% 34%, rgba(219, 234, 254, 0.55), transparent 65%),
+    linear-gradient(180deg, #ffffff 0%, #f4f9ff 42%, #eef5ff 100%);
+  background-attachment: fixed;
+}
+
+.vyra-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+@keyframes vyra-header-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vyra-header-in {
+  animation: vyra-header-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.82),
+    rgba(219, 234, 254, 0.72),
+    rgba(224, 242, 254, 0.82),
+    rgba(255, 255, 255, 0.82)
+  );
+  background-size: 220% auto;
+  animation:
+    vyra-header-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    vyra-gradient 9s ease-in-out infinite;
+}
+
+.vyra-header-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, #7dd3fc, #2563eb, #06b6d4, #7dd3fc);
+  background-size: 220% auto;
+  animation: vyra-gradient 5s linear infinite;
+  pointer-events: none;
+}
+
+.vyra-nav-link {
+  position: relative;
+  padding: 4px 0;
+}
+
+.vyra-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #2563eb);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vyra-nav-link:hover::after,
+.vyra-nav-link:focus-visible::after {
+  transform: scaleX(1);
 }
