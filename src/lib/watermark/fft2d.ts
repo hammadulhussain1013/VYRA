@@ -17,6 +17,9 @@ export interface SynthIdPipelineResult {
   phaseCoherenceBefore: number;
   phaseCoherenceAfter: number;
   coherenceDropPercent: number;
+  carrierEnergyBefore: number;
+  carrierEnergyAfter: number;
+  energyDropPercent: number;
   psnrDb: number;
 }
 
@@ -117,18 +120,19 @@ export function fft2d(
  * Computes the mean resultant length |sum(exp(i * (phase - localMeanPhase)))| / N
  * across adjacent frequency bins in the carrier annulus.
  */
-function measureCarrierPhaseCoherence(
+function measureCarrierMetrics(
   re: Float32Array,
   im: Float32Array,
   w: number,
   h: number
-): number {
+): { coherence: number; energy: number } {
   const minFreq = Math.max(2, Math.floor(Math.min(w, h) / 48));
   const maxFreq = Math.max(minFreq + 2, Math.ceil(Math.min(w, h) / 12));
 
   let sumCos = 0;
   let sumSin = 0;
   let count = 0;
+  let energy = 0;
 
   for (let y = 0; y < h; y++) {
     const fy = y <= h / 2 ? y : y - h;
@@ -137,6 +141,7 @@ function measureCarrierPhaseCoherence(
       const r = Math.hypot(fx, fy);
       if (r >= minFreq && r <= maxFreq) {
         const idx = y * w + x;
+        energy += re[idx] * re[idx] + im[idx] * im[idx];
         const nextIdx = y * w + ((x + 1) % w);
         const p1 = Math.atan2(im[idx], re[idx]);
         const p2 = Math.atan2(im[nextIdx], re[nextIdx]);
@@ -148,8 +153,10 @@ function measureCarrierPhaseCoherence(
     }
   }
 
-  if (count === 0) return 0;
-  return Math.hypot(sumCos, sumSin) / count;
+  return {
+    coherence: count === 0 ? 0 : Math.hypot(sumCos, sumSin) / count,
+    energy,
+  };
 }
 
 /** Deterministic PRNG (Mulberry32) for reproducible phase disruption */
@@ -279,7 +286,9 @@ export function runSynthIdDisruption(
   }
 
   fft2d(re, im, fw, fh, false);
-  const phaseCoherenceBefore = measureCarrierPhaseCoherence(re, im, fw, fh);
+  const beforeMetrics = measureCarrierMetrics(re, im, fw, fh);
+  const phaseCoherenceBefore = beforeMetrics.coherence;
+  const carrierEnergyBefore = beforeMetrics.energy;
 
   if (options.enableStage1) {
     const minFreq = Math.max(2, Math.floor(Math.min(fw, fh) / 48));
@@ -306,7 +315,9 @@ export function runSynthIdDisruption(
     }
   }
 
-  const phaseCoherenceAfter = measureCarrierPhaseCoherence(re, im, fw, fh);
+  const afterMetrics = measureCarrierMetrics(re, im, fw, fh);
+  const phaseCoherenceAfter = afterMetrics.coherence;
+  const carrierEnergyAfter = afterMetrics.energy;
 
   if (options.enableStage1) {
     fft2d(re, im, fw, fh, true);
@@ -373,12 +384,19 @@ export function runSynthIdDisruption(
     phaseCoherenceBefore > 0
       ? ((phaseCoherenceBefore - phaseCoherenceAfter) / phaseCoherenceBefore) * 100
       : 0;
+  const energyDropPercent =
+    carrierEnergyBefore > 0
+      ? ((carrierEnergyBefore - carrierEnergyAfter) / carrierEnergyBefore) * 100
+      : 0;
 
   return {
     processedData: out,
     phaseCoherenceBefore,
     phaseCoherenceAfter,
     coherenceDropPercent,
+    carrierEnergyBefore,
+    carrierEnergyAfter,
+    energyDropPercent,
     psnrDb: computePsnr(rgba, out),
   };
 }

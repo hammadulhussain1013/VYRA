@@ -30,13 +30,18 @@ export default function HomePage() {
   const [synthIdDetected, setSynthIdDetected] = useState<boolean>(false);
   const [metaResult, setMetaResult] = useState<StripMetadataResult | null>(null);
 
-  // Optional Advanced (off by default — zero pixel change is default)
+  // Mode 1 (Lossless, Default) vs Mode 2 (Pixel Watermark Disruption, Opt-In)
   const [disruptPixels, setDisruptPixels] = useState(false);
+  const [strongMode, setStrongMode] = useState(false);
   const [pixelResult, setPixelResult] = useState<SynthIdPipelineResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const processFileAutomatically = async (selected: File, alsoDisruptPixels: boolean) => {
+  const processFileAutomatically = async (
+    selected: File,
+    alsoDisruptPixels: boolean,
+    useStrongMode: boolean
+  ) => {
     setFile(selected);
     setProcessing(true);
     setError(null);
@@ -115,7 +120,12 @@ export default function HomePage() {
             imageData: dataCopy,
             width: canvas.width,
             height: canvas.height,
-            options: { enableStage1: true, enableStage2: false, enableStage3: false, strength: 0.85 },
+            options: {
+              enableStage1: true,
+              enableStage2: true,
+              enableStage3: useStrongMode,
+              strength: 0.85,
+            },
           },
           [dataCopy.buffer]
         );
@@ -128,11 +138,15 @@ export default function HomePage() {
         0
       );
       const outBlob = await new Promise<Blob>((resolve) =>
-        canvas.toBlob((b) => resolve(b!), 'image/png')
+        canvas.toBlob(
+          (b) => resolve(b!),
+          useStrongMode ? 'image/jpeg' : 'image/png',
+          useStrongMode ? 0.9 : undefined
+        )
       );
       setOutputBlob(outBlob);
       setOutputUrl(URL.createObjectURL(outBlob));
-      setOutputFilename('vyra-clean-disrupted.png');
+      setOutputFilename(useStrongMode ? 'vyra-strong-disrupted.jpg' : 'vyra-disrupted.png');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Processing failed');
     } finally {
@@ -142,20 +156,28 @@ export default function HomePage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
-    if (selected) processFileAutomatically(selected, disruptPixels);
+    if (selected) processFileAutomatically(selected, disruptPixels, strongMode);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDraggingOver(false);
     const dropped = e.dataTransfer.files?.[0];
-    if (dropped) processFileAutomatically(dropped, disruptPixels);
+    if (dropped) processFileAutomatically(dropped, disruptPixels, strongMode);
   };
 
   const handleToggleDisrupt = (checked: boolean) => {
     setDisruptPixels(checked);
+    if (!checked) setStrongMode(false);
     if (file) {
-      processFileAutomatically(file, checked);
+      processFileAutomatically(file, checked, checked ? strongMode : false);
+    }
+  };
+
+  const handleToggleStrong = (checked: boolean) => {
+    setStrongMode(checked);
+    if (file && disruptPixels) {
+      processFileAutomatically(file, true, checked);
     }
   };
 
@@ -272,16 +294,27 @@ export default function HomePage() {
                 <p className="text-[#F5F5F7]">
                   <span className="text-[#92939D]">Pixels: </span>
                   {pixelResult
-                    ? `Modified for watermark disruption (PSNR ${pixelResult.psnrDb.toFixed(1)} dB).`
-                    : '100% unchanged (verified byte-for-byte).'}
+                    ? `Watermark signal disrupted. Detector confidence reduced. Pixels modified: yes (PSNR ${pixelResult.psnrDb.toFixed(1)} dB).`
+                    : '100% unchanged.'}
                 </p>
                 <p className="text-[#F5F5F7]">
-                  <span className="text-[#92939D]">Pixel Watermark: </span>
-                  {pixelResult
-                    ? `Disrupted (${pixelResult.coherenceDropPercent.toFixed(0)}% carrier drop).`
-                    : synthIdDetected
-                      ? 'SynthID heuristic signal detected (not modified to keep pixels identical).'
-                      : 'No pixel watermark detected.'}
+                  <span className="text-[#92939D]">SynthID: </span>
+                  {pixelResult ? (
+                    <span>
+                      Phase coherence {pixelResult.phaseCoherenceBefore.toFixed(3)} →{' '}
+                      {pixelResult.phaseCoherenceAfter.toFixed(3)} (
+                      {pixelResult.coherenceDropPercent.toFixed(1)}% drop), Carrier energy{' '}
+                      {pixelResult.energyDropPercent.toFixed(1)}% drop{' '}
+                      <span className="text-[#92939D]">
+                        (local engineering signal, not the official detector)
+                      </span>
+                      .
+                    </span>
+                  ) : synthIdDetected ? (
+                    'Detected — not modified (use Pixel Disruption mode to target it).'
+                  ) : (
+                    'Not detected — not modified (use Pixel Disruption mode to target it).'
+                  )}
                 </p>
               </div>
             </div>
@@ -315,12 +348,12 @@ export default function HomePage() {
               </div>
             </details>
 
-            {/* Collapsible Advanced */}
-            <details className="text-xs text-[#92939D]">
+            {/* Mode 2: Opt-In Pixel Watermark Disruption */}
+            <details className="text-xs text-[#92939D]" open={disruptPixels}>
               <summary className="cursor-pointer hover:text-[#F5F5F7] font-medium py-1">
-                Advanced
+                Mode 2: Pixel Watermark Disruption (Opt-In)
               </summary>
-              <div className="mt-3 rounded-xl bg-[#191B20] border border-[#30313A] p-4 space-y-2">
+              <div className="mt-3 rounded-xl bg-[#191B20] border border-[#30313A] p-4 space-y-3">
                 <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer">
                   <input
                     type="checkbox"
@@ -328,12 +361,30 @@ export default function HomePage() {
                     onChange={(e) => handleToggleDisrupt(e.target.checked)}
                     className="accent-[#8B72FF]"
                   />
-                  <span>Also disrupt pixel watermark (will change pixels)</span>
+                  <span>Enable Pixel Watermark Disruption (Stage 1 FFT + Stage 2 Energy Attenuation)</span>
                 </label>
                 {disruptPixels && (
-                  <p className="text-amber-300/90 pl-6">
-                    Warning: Enabling this modifies pixel values and re-encodes the image.
-                  </p>
+                  <div className="pl-6 space-y-2.5">
+                    <p className="text-amber-300/90">
+                      This modifies pixel values slightly to disrupt SynthID. Visually imperceptible
+                      but not lossless. Detection confidence may drop; cannot be guaranteed.
+                    </p>
+                    <label className="flex items-center gap-2.5 text-[#F5F5F7] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={strongMode}
+                        onChange={(e) => handleToggleStrong(e.target.checked)}
+                        className="accent-[#8B72FF]"
+                      />
+                      <span>Stage 3: Strong Mode (Elastic Warp + JPEG 90)</span>
+                    </label>
+                    {strongMode && (
+                      <p className="text-amber-300/90 pl-6">
+                        Strong mode applies geometric warping and JPEG re-compression. Visual quality
+                        remains high but pixels are no longer identical to the original.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </details>
