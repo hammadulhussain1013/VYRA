@@ -1,19 +1,17 @@
 /**
- * Layered AI Source Attribution (Client-Only)
- * Ordered by confidence:
- * 1. C2PA issuer & model field (highest, deterministic)
- * 2. XMP DigitalSourceType + vendor-specific fields
- * 3. EXIF AI tags
- * 4. SynthID proxy inference via known SynthID-using C2PA issuer (Google, OpenAI)
- * 5. Fallback: Unknown / low confidence (pixel forensics only)
+ * Layered AI Source Attribution & Verdict (Client-Only)
  */
 
 import type { MetadataScanResult } from '../metadata/scanner';
 import type { PixelScanResult } from '../watermark/scanner';
 
 export interface SourceAttributionSummary {
+  aiStatus:
+    | 'AI-generated — Confirmed by metadata'
+    | 'Likely AI — Pixel signal only'
+    | 'No AI metadata traces found';
   likelySource: string;
-  basis: 'c2pa' | 'xmp' | 'exif' | 'pixel_only';
+  basis: 'c2pa' | 'xmp' | 'exif' | 'pixel_only' | 'none';
   summary: string;
   synthIdInferredByIssuer: boolean;
   synthIdAttributedAi: string;
@@ -24,6 +22,8 @@ export function computeSourceAttribution(
   pixelScan: PixelScanResult | null
 ): SourceAttributionSummary {
   const findings = metaScan?.findings ?? [];
+  const hasPixelSignal =
+    pixelScan !== null && pixelScan.synthId.confidence !== 'not_detected';
 
   const c2pa = findings.find((f) => f.type === 'c2pa' && f.attributedAi !== 'Unknown AI');
   const xmp = findings.find((f) => f.type === 'xmp_ai');
@@ -35,9 +35,10 @@ export function computeSourceAttribution(
   if (c2pa) {
     const inferred = isSynthIdIssuer(c2pa.attributedAi);
     return {
+      aiStatus: 'AI-generated — Confirmed by metadata',
       likelySource: c2pa.attributedAi,
       basis: 'c2pa',
-      summary: `Most likely source: ${c2pa.attributedAi}, based on C2PA manifest.`,
+      summary: `Detected source: ${c2pa.attributedAi} — traces removed.`,
       synthIdInferredByIssuer: inferred,
       synthIdAttributedAi: inferred
         ? `${c2pa.attributedAi} (inferred via C2PA issuer)`
@@ -47,33 +48,54 @@ export function computeSourceAttribution(
 
   if (xmp) {
     return {
+      aiStatus: 'AI-generated — Confirmed by metadata',
       likelySource: xmp.attributedAi,
       basis: 'xmp',
-      summary: `Most likely source: ${xmp.attributedAi}, based on XMP DigitalSourceType.`,
+      summary: `Detected source: ${xmp.attributedAi} — traces removed.`,
       synthIdInferredByIssuer: false,
-      synthIdAttributedAi:
-        pixelScan?.synthId.confidence !== 'not_detected' ? 'Google or OpenAI (heuristic)' : 'Unknown',
+      synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
     };
   }
 
   if (exif) {
     return {
+      aiStatus: 'AI-generated — Confirmed by metadata',
       likelySource: exif.attributedAi,
       basis: 'exif',
-      summary: `Most likely source: ${exif.attributedAi}, based on EXIF AI tags.`,
+      summary: `Detected source: ${exif.attributedAi} — traces removed.`,
       synthIdInferredByIssuer: false,
-      synthIdAttributedAi:
-        pixelScan?.synthId.confidence !== 'not_detected' ? 'Google or OpenAI (heuristic)' : 'Unknown',
+      synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
+    };
+  }
+
+  if (findings.length > 0) {
+    return {
+      aiStatus: 'AI-generated — Confirmed by metadata',
+      likelySource: 'AI-generated (model not specified in metadata)',
+      basis: 'exif',
+      summary: 'Detected source: AI-generated (model not specified) — traces removed.',
+      synthIdInferredByIssuer: false,
+      synthIdAttributedAi: hasPixelSignal ? 'Google or OpenAI (heuristic)' : 'Unknown',
+    };
+  }
+
+  if (hasPixelSignal) {
+    return {
+      aiStatus: 'Likely AI — Pixel signal only',
+      likelySource: 'Likely AI — source unknown (pixel signal only)',
+      basis: 'pixel_only',
+      summary: 'Detected source: Likely AI (pixel signal only) — no metadata found.',
+      synthIdInferredByIssuer: false,
+      synthIdAttributedAi: 'Google or OpenAI (heuristic)',
     };
   }
 
   return {
-    likelySource: 'Unknown',
-    basis: 'pixel_only',
-    summary:
-      'Source attribution: Unknown or low confidence, based on pixel forensics only. Metadata was absent.',
+    aiStatus: 'No AI metadata traces found',
+    likelySource: 'Unknown — no metadata traces found',
+    basis: 'none',
+    summary: 'No AI metadata traces found.',
     synthIdInferredByIssuer: false,
-    synthIdAttributedAi:
-      pixelScan?.synthId.confidence !== 'not_detected' ? 'Google or OpenAI (heuristic)' : 'Unknown',
+    synthIdAttributedAi: 'Not detected',
   };
 }

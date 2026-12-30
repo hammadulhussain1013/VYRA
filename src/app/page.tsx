@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { scanContainerMetadata } from '@/lib/metadata/scanner';
+import { scanContainerMetadata, type MetadataScanResult } from '@/lib/metadata/scanner';
 import {
   stripContainerMetadata,
   type StripMetadataResult,
 } from '@/lib/metadata/stripper';
 import { scanPixelWatermarks } from '@/lib/watermark/scanner';
-import { computeSourceAttribution } from '@/lib/attribution/sourceAttribution';
+import {
+  computeSourceAttribution,
+  type SourceAttributionSummary,
+} from '@/lib/attribution/sourceAttribution';
 import { type SynthIdPipelineResult } from '@/lib/watermark/fft2d';
 import { VyraLogo } from '@/components/VyraLogo';
 
@@ -22,8 +25,8 @@ export default function HomePage() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   // Plain-language summary state
-  const [sourceLine, setSourceLine] = useState<string | null>(null);
-  const [removedSummary, setRemovedSummary] = useState<string>('None detected');
+  const [attribution, setAttribution] = useState<SourceAttributionSummary | null>(null);
+  const [metaScanResult, setMetaScanResult] = useState<MetadataScanResult | null>(null);
   const [synthIdDetected, setSynthIdDetected] = useState<boolean>(false);
   const [metaResult, setMetaResult] = useState<StripMetadataResult | null>(null);
 
@@ -46,19 +49,11 @@ export default function HomePage() {
 
       // 1. Read-only metadata scan + AI source attribution
       const mScan = scanContainerMetadata(buf);
+      setMetaScanResult(mScan);
 
       // 2. Lossless metadata stripping (zero pixel change)
       const stripRes = await stripContainerMetadata(buf, { removeAllMetadata: false });
       setMetaResult(stripRes);
-
-      const categories = new Set<string>();
-      for (const seg of stripRes.removedSegments) {
-        if (/c2pa|jumbf|app11|cabx/i.test(seg)) categories.add('C2PA');
-        if (/exif/i.test(seg)) categories.add('EXIF');
-        if (/xmp/i.test(seg)) categories.add('XMP');
-        if (/text|com/i.test(seg)) categories.add('Text');
-      }
-      setRemovedSummary(categories.size > 0 ? Array.from(categories).join(', ') : 'None detected');
 
       // 3. Background pixel watermark scan (read-only)
       const url = URL.createObjectURL(selected);
@@ -79,15 +74,10 @@ export default function HomePage() {
       URL.revokeObjectURL(url);
 
       const attr = computeSourceAttribution(mScan, pScan);
+      setAttribution(attr);
       const hasSynthId =
         pScan.synthId.confidence !== 'not_detected' || attr.synthIdInferredByIssuer;
       setSynthIdDetected(hasSynthId);
-
-      if (attr.likelySource !== 'Unknown') {
-        setSourceLine(`Detected source: ${attr.likelySource} — traces removed.`);
-      } else {
-        setSourceLine('Detected source: Unknown — metadata stripped.');
-      }
 
       // 4. Default: Zero pixel change (return lossless container bytes directly)
       if (!alsoDisruptPixels) {
@@ -242,26 +232,58 @@ export default function HomePage() {
         {/* Plain-Language Result Card */}
         {metaResult && !processing && (
           <section className="rounded-2xl border border-[#30313A] bg-[#202228] p-6 md:p-8 space-y-6">
-            <div className="space-y-2.5 text-sm">
-              {sourceLine && <p className="text-[#B6A5FF] font-medium">{sourceLine}</p>}
-              <p className="text-[#F5F5F7]">
-                <span className="text-[#92939D]">Metadata removed: </span>
-                {removedSummary}.
-              </p>
-              <p className="text-[#F5F5F7]">
-                <span className="text-[#92939D]">Pixels: </span>
-                {pixelResult
-                  ? `Modified for watermark disruption (PSNR ${pixelResult.psnrDb.toFixed(1)} dB).`
-                  : '100% unchanged (verified).'}
-              </p>
-              <p className="text-[#F5F5F7]">
-                <span className="text-[#92939D]">Pixel watermark: </span>
-                {pixelResult
-                  ? `Disrupted (${pixelResult.coherenceDropPercent.toFixed(0)}% carrier drop).`
-                  : synthIdDetected
-                    ? 'Detected (not modified to keep pixels identical).'
-                    : 'No pixel watermark detected.'}
-              </p>
+            <div className="space-y-3 text-sm">
+              {attribution && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#92939D]">AI Status:</span>
+                    <span className="font-semibold text-[#B6A5FF]">{attribution.aiStatus}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#92939D]">Detected Source:</span>
+                    <span className="font-medium text-[#F5F5F7]">{attribution.likelySource}</span>
+                  </div>
+                </>
+              )}
+
+              <div className="pt-2 border-t border-[#30313A] space-y-2">
+                <div className="text-[#92939D]">Found in Metadata (before removal):</div>
+                {metaScanResult && metaScanResult.findings.length > 0 ? (
+                  <ul className="space-y-1.5 pl-1">
+                    {metaScanResult.findings.map((f) => (
+                      <li
+                        key={f.id}
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#191B20] border border-[#30313A] rounded-lg px-3 py-2"
+                      >
+                        <span className="text-[#F5F5F7]">
+                          {f.label}
+                          {f.attributedAi !== 'Unknown AI' ? `: ${f.attributedAi}` : ''}
+                        </span>
+                        <span className="text-[#8B72FF] font-mono">(removed)</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="text-xs text-[#92939D] pl-1">None</div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-[#30313A] space-y-1.5">
+                <p className="text-[#F5F5F7]">
+                  <span className="text-[#92939D]">Pixels: </span>
+                  {pixelResult
+                    ? `Modified for watermark disruption (PSNR ${pixelResult.psnrDb.toFixed(1)} dB).`
+                    : '100% unchanged (verified byte-for-byte).'}
+                </p>
+                <p className="text-[#F5F5F7]">
+                  <span className="text-[#92939D]">Pixel Watermark: </span>
+                  {pixelResult
+                    ? `Disrupted (${pixelResult.coherenceDropPercent.toFixed(0)}% carrier drop).`
+                    : synthIdDetected
+                      ? 'SynthID heuristic signal detected (not modified to keep pixels identical).'
+                      : 'No pixel watermark detected.'}
+                </p>
+              </div>
             </div>
 
             {outputUrl && outputBlob && (

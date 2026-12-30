@@ -78,13 +78,14 @@ const AI_TEXT_PATTERNS = [
 function inferVendorFromText(text: string): string {
   if (/dall-?e\s*3/i.test(text) && /chatgpt/i.test(text)) return 'OpenAI (DALL-E 3 / ChatGPT)';
   if (/dall-?e\s*3/i.test(text)) return 'OpenAI (DALL-E 3)';
+  if (/gpt-image-1/i.test(text)) return 'OpenAI (ChatGPT gpt-image-1)';
   if (/chatgpt|openai|gpt-image/i.test(text)) return 'OpenAI';
   if (/gemini/i.test(text)) return 'Google (Gemini)';
   if (/imagen/i.test(text)) return 'Google (Imagen)';
   if (/google/i.test(text)) return 'Google';
-  if (/firefly|genstudio|adobe/i.test(text)) return 'Adobe (Firefly)';
-  if (/flux|black\s*forest\s*labs/i.test(text)) return 'Black Forest Labs (Flux)';
-  if (/mai-image|microsoft/i.test(text)) return 'Microsoft Foundry';
+  if (/firefly|genstudio|adobe/i.test(text)) return 'Adobe Firefly';
+  if (/flux|black\s*forest\s*labs/i.test(text)) return 'Flux (Black Forest Labs)';
+  if (/mai-image|microsoft/i.test(text)) return 'Microsoft (MAI / Foundry)';
   if (/meta\s*ai|facebook|instagram/i.test(text)) return 'Meta AI';
   if (/midjourney/i.test(text)) return 'Midjourney';
   if (/stable\s*diffusion|automatic1111|comfyui/i.test(text)) return 'Stable Diffusion';
