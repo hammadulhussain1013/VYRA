@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #101114;
+  --bg-secondary: #191B20;
+  --bg-card: #202228;
+  --accent-primary: #8B72FF;
+  --accent-secondary: #B6A5FF;
+  --text-primary: #F5F5F7;
+  --text-secondary: #92939D;
+  --border-subtle: #30313A;
+}
+
+@theme inline {
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

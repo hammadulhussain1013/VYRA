@@ -1,0 +1,69 @@
+Prompt 2: Detect-First Watermark and Metadata Remover
+
+Goal
+
+Build a Next.js tool on Vercel that first scans an uploaded AI-generated ad image for watermarks and metadata, shows the user exactly what was found, and only then asks for confirmation before removing anything.
+
+Flow
+
+    Upload. User uploads a JPEG, PNG, or WebP image.
+
+    Scan. Run detection only. Do not modify the file yet.
+
+    Report. Show a clear detection report to the user.
+
+    Confirm. Ask the user which detected items to remove, with checkboxes.
+
+    Remove. Run only the selected removals.
+
+    Download. Return the cleaned image.
+
+Detection logic
+
+Metadata scan, container-level, no pixel decoding
+
+Read the file as an ArrayBuffer and detect format from magic bytes.
+
+    C2PA / OpenAI Content Credentials. Check for JPEG APP11 JUMBF segments, PNG caBX or c2pa chunks, and WebP C2PA RIFF chunks.
+
+    EXIF AI tags. Flag Software values like Stable Diffusion, Midjourney, DALL-E, UserComment prompts, and ImageDescription seeds.
+
+    XMP. Flag DigitalSourceType values such as trainedAlgorithmicMedia, which platforms use for “Made with AI” labels.
+
+Report each finding as: type, location in file, and confidence.
+
+Pixel watermark scan
+
+    SynthID detection signal. Run a 2D FFT on luminance and chrominance in the 12 to 48 pixel frequency band. Measure carrier energy and phase coherence. Report a score and a confidence level such as detected, likely, or not detected. This is a heuristic signal, not the official detector, so label it honestly.
+
+    Visible overlay scan. Look for semi-transparent badges or sparkle marks. Offer the user a region selector to confirm or adjust the suspected area.
+
+Confirmation UI
+
+Show a checklist grouped by category:
+
+    Metadata: C2PA manifest, EXIF AI tags, XMP DigitalSourceType.
+
+    Pixel watermark: SynthID signal, visible overlay region.
+
+Each item shows what will happen: “removed deterministically” for metadata, “disrupted heuristically” for SynthID, “repaired in selected region” for visible overlays. User selects items and confirms.
+
+Removal logic, runs only after confirmation
+
+    Metadata removal. Strip selected segments and chunks by editing the container bytes directly. Never re-encode pixels. Reassemble and download.
+
+    SynthID disruption. Run the selected pipeline stages: Stage 1 spectral phase disruption in browser WASM, optionally Stage 2 folding-template subtraction, optionally Stage 3 elastic warping plus JPEG 90 re-encode through a Vercel Serverless Function with a clear upload warning.
+
+    Visible overlay repair. Reverse alpha blend or ONNX inpainting only inside the confirmed region.
+
+Constraints
+
+Next.js App Router, TypeScript, Vercel. Client-first with Web Workers and WebAssembly. Default path keeps the image in the browser. Server fallback must be disclosed and user-controlled. UI must clearly separate deterministic metadata removal from heuristic pixel-watermark disruption. Do not promise undetectability.
+
+Verification
+
+Detection must correctly flag a known C2PA plus SynthID test image before any removal. After confirmed removal, exiftool or c2patool must report no C2PA and no AI EXIF tags, and the pixel data region hash must be unchanged for metadata-only removal. SynthID disruption must show a measurable drop in carrier phase coherence. Visible overlay repair must be visually clean inside the selected region.
+
+Execution instruction for Antigravity
+
+Read the reference repos JayDev-27/Synthid-remover, aloshdenny/reverse-SynthID, Ybucaille/c2pa-strip, and wiltodelta/remove-ai-watermarks. Output a short architecture plan covering detection modules, the confirmation UI, and removal modules. Wait for approval before coding. Build detection first, make it pass verification, then build removal.
